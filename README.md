@@ -10,7 +10,7 @@
 
 ## Preview
 
-The interactive dashboard is in [`web/`](web/). It includes a Three.js scene, orbit controls, scenario selection, sensor-quality cards, a synthetic alert feed, and Arabic/English UI. The interface is a visual demonstration: its on-screen indicators are simple illustrative rules and are not outputs from the research model.
+The interactive dashboard is in [`web/`](web/). It includes a Three.js scene, orbit controls, scenario selection, sensor-quality cards, a synthetic alert feed, and Arabic/English UI. If WebGL is unavailable, it falls back to an animated 2.5D canvas view. The interface is a visual demonstration: its on-screen indicators are simple illustrative rules and are not outputs from the research model.
 
 ## Run locally
 

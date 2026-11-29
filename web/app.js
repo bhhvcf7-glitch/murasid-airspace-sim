@@ -55,6 +55,7 @@ let movers = [];
 let rangeMeshes = [];
 let terrainMaterial;
 let rendererAvailable = false;
+let fallbackFrame = 0;
 
 function buildScene() {
   try {
@@ -126,10 +127,91 @@ function buildScene() {
     window.addEventListener('resize', resizeScene);
     renderer.setAnimationLoop(animateScene);
   } catch (error) {
-    console.error(error);
-    sceneHost.innerHTML = '<div class="scene-fallback">3D preview could not load. Check WebGL and network access.</div>';
+    // WebGL can be unavailable in sandboxed browsers. Keep the scene useful with
+    // a lightweight canvas projection instead of leaving an empty panel.
+    console.info('WebGL unavailable; using the 2.5D canvas preview.', error.message);
+    rendererAvailable = false;
+    scene = null;
+    terrainMaterial = null;
+    sceneHost.innerHTML = '<canvas class="scene-fallback-canvas" role="img" aria-label="Illustrative 2.5D simulated airspace preview"></canvas>';
+    drawFallbackScene();
     return;
   }
+}
+
+function drawFallbackScene() {
+  const canvas = sceneHost.querySelector('canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const resize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(sceneHost.clientWidth * dpr));
+    canvas.height = Math.max(1, Math.round(sceneHost.clientHeight * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resize();
+  window.addEventListener('resize', resize);
+  const project = (x, z, y = 0) => {
+    const scale = Math.min(sceneHost.clientWidth / 38, sceneHost.clientHeight / 19);
+    return [sceneHost.clientWidth * 0.51 + (x - z) * scale * 0.62,
+      sceneHost.clientHeight * 0.57 + (x + z) * scale * 0.21 - y * scale * 0.66];
+  };
+  const line = (points, color, width = 1, dash = []) => {
+    ctx.beginPath();
+    points.forEach(([x, z, y], i) => { const [px, py] = project(x, z, y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+  };
+  const frame = (now) => {
+    if (!canvas.isConnected) return;
+    const w = sceneHost.clientWidth, h = sceneHost.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    const glow = ctx.createRadialGradient(w * .5, h * .68, 4, w * .5, h * .68, h * .65);
+    glow.addColorStop(0, '#1e3b32'); glow.addColorStop(1, '#101a22');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
+
+    const ground = [[-15,-7,0],[15,-7,0],[15,10,0],[-15,10,0]].map(([x,z,y])=>project(x,z,y));
+    ctx.beginPath(); ground.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.closePath();
+    ctx.fillStyle = scenario === 'dust' ? '#39342b' : '#1b302b'; ctx.fill();
+    for (let x = -14; x <= 14; x += 2) line([[x,-7,0],[x,10,0]], 'rgba(145,185,166,.13)', .65);
+    for (let z = -6; z <= 10; z += 2) line([[-14,z,0],[14,z,0]], 'rgba(145,185,166,.13)', .65);
+    line([[-15,-4.8,.05],[-8,-4.2,.05],[-1,-5,.05],[6,-4.2,.05],[15,-4.7,.05]], 'rgba(225,183,116,.72)', 1.3, [5,4]);
+
+    const nodePoints = [[-8,-1.5],[0,-3.2],[8,-1.3]];
+    nodePoints.forEach(([x,z],i) => {
+      const [px,py] = project(x,z,0);
+      ctx.save(); ctx.translate(px, py);
+      ctx.fillStyle = 'rgba(103,223,189,.08)'; ctx.strokeStyle = 'rgba(103,223,189,.23)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(0, 2, 43, 14, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#25352f'; ctx.fillRect(-5,-7,10,8);
+      ctx.fillStyle = '#93a69c'; ctx.fillRect(-1,-34,2,28);
+      ctx.fillStyle = '#67dfbd'; ctx.shadowColor = '#67dfbd'; ctx.shadowBlur = 9;
+      ctx.beginPath(); ctx.arc(0,-37,3.2,0,Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(211,228,221,.62)'; ctx.font = '8px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`NODE 0${i+1}`,0,17);
+      ctx.restore();
+    });
+
+    const pulse = (now % 9000) / 9000;
+    const tracks = [
+      {name:'UAV', color:'#e9b56d', pts:[[-12,4,4.5],[-7,1.2,5.4],[-1,.1,4.2],[5,-1.2,5.5],[12,-3.4,4.4]]},
+      {name:'BIRD', color:'#aebdb7', pts:[[-11,-5,2.3],[-5,-3.7,2.8],[0,-6,2.1],[8,-4.5,2.7],[12,-5.8,2.1]]},
+      {name:'AIR', color:'#80aebe', pts:[[12,5,7],[5,5.8,7.4],[-2,6.2,6.6],[-10,5,7.2]]},
+    ];
+    tracks.forEach((track,index) => {
+      const pts = track.pts;
+      line(pts, `${track.color}88`, 1.1, [3,4]);
+      const pos = pulse * (index===1?0.8:1) + index * .29;
+      const scaled = (pos % 1) * (pts.length-1), segment = Math.floor(scaled), f = scaled-segment;
+      const a=pts[segment], b=pts[Math.min(segment+1,pts.length-1)];
+      const p=project(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f);
+      ctx.beginPath(); ctx.arc(p[0],p[1],index===0?4:3,0,Math.PI*2); ctx.fillStyle=track.color; ctx.shadowColor=track.color; ctx.shadowBlur=10; ctx.fill(); ctx.shadowBlur=0;
+    });
+    ctx.fillStyle='rgba(202,220,212,.45)'; ctx.font='8px Inter, sans-serif'; ctx.textAlign='right';
+    ctx.fillText('2.5D CANVAS PREVIEW',w-14,h-12);
+    fallbackFrame = window.requestAnimationFrame(frame);
+  };
+  if (fallbackFrame) window.cancelAnimationFrame(fallbackFrame);
+  fallbackFrame = window.requestAnimationFrame(frame);
 }
 
 function makeNode(x, z, index) {
@@ -307,7 +389,7 @@ function updateQualities() {
 function applyScenario() {
   scenario = $('scenarioSelect').value;
   const data = scenarioScores[scenario];
-  if (scene) {
+  if (rendererAvailable && scene && terrainMaterial) {
     scene.fog.density = data.fog;
     terrainMaterial.color.setHex(data.terrain);
     rangeMeshes.forEach((ring) => { ring.material.opacity = scenario === 'dust' ? 0.13 : 0.25; });
