@@ -41,3 +41,6 @@
 - Added 16 automated tests across simulator, statistics, fusion, and CLI output.
 - Added the research model card and five-seed report with per-seed results and provenance.
 - Tightened validation wording and closed file handles in the CLI smoke test.
+
+## GitHub Actions runtime refresh
+- Updated CI and Pages workflows to current action majors using the Node.js 24 runtime.
