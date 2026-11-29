@@ -10,15 +10,22 @@ murasid_sim.py -- محاكي "مرصد": دمج حساسات واعٍ بالمو
   2) التقسيم حسب التشغيلة (seed) لا الإطار: تدريب / تحقق / اختبار ببذور منفصلة.
   3) الـ Stacker يُدرَّب على جودة out-of-fold؛ التحقق للمعايرة والعتبات فقط؛ الاختبار مرة واحدة.
   4) الإنذارات/ساعة من تشغيلات خلفية طويلة بلا أهداف، بعد دمج التنبيهات المتقاربة.
-  5) الإحصاء على مستوى التشغيلة: Bootstrap + Wilcoxon مزدوج + تصحيح Holm.
+  5) الإحصاء على مستوى التشغيلة: Bootstrap (فروق مزدوجة) + McNemar الدقيق + تصحيح Holm؛ FAR بفاصل Poisson.
+  6) عدة بذور مستقلة (--seeds) وسجل تشغيل run_meta.json؛ abl:q_no_amplitude يحذف مؤشرات السعة من مقدّر الجودة.
 
-التشغيل:  python murasid_sim.py --out results
+التشغيل:  python murasid_sim.py --out results --seeds 3 [--export-replay web/replay.json]
 """
 import argparse
+import hashlib
+import json
 import os
+import platform
+import sys
 import numpy as np
 from dataclasses import dataclass
-from scipy.stats import binomtest, spearmanr
+import scipy
+import sklearn
+from scipy.stats import binomtest, chi2, spearmanr
 from sklearn.ensemble import HistGradientBoostingClassifier as HGB
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
@@ -35,10 +42,12 @@ VARIANTS = [
     ("abl:no_quality", "noq", None, None),
     ("abl:no_temporal", "learned", 1, 1),
     ("abl:no_dropout", "stacker", None, None),
+    ("abl:q_no_amplitude", "noamp", None, None),
     ("oracle", "oracle", None, None),
 ]
 MAIN = ["acoustic", "thermal", "rf", "fixed", "rule", "learned", "oracle"]
-CALIBRATED = {"stacker", "learned", "noq", "oracle"}
+CALIBRATED = {"stacker", "learned", "noq", "noamp", "oracle"}
+NO_AMP_COLS = [1, 2, 4, 5]   # يحذف مؤشري abs(x) وrms/noise اللذين يحملان سعة الهدف نفسها
 
 
 # ----------------------------------------------------------------------------
@@ -189,6 +198,9 @@ def hgb():
 
 
 class Fusion:
+    def __init__(self, qcols=None):
+        self.qcols = list(range(6)) if qcols is None else list(qcols)
+
     def fit(self, D, seed=0):
         Y = D["Y"]
         self.pl = np.log(Y.mean() / (1 - Y.mean()))
@@ -201,8 +213,8 @@ class Fusion:
             for train_idx, held_idx in GroupKFold(n).split(M, y, group_ids):
                 prior = np.log(y[train_idx].mean() / (1 - y[train_idx].mean()))
                 for sensor in range(S):
-                    base = LogisticRegression().fit(M[train_idx, [sensor]], y[train_idx])
-                    out[held_idx, sensor] = base.decision_function(M[held_idx, [sensor]]) - prior
+                    base = LogisticRegression().fit(M[train_idx][:, [sensor]], y[train_idx])
+                    out[held_idx, sensor] = base.decision_function(M[held_idx][:, [sensor]]) - prior
             return out
 
         # Outer grouped cross-fitting produces the stacker's held-out base features.
@@ -211,19 +223,19 @@ class Fusion:
         for tr, te in GroupKFold(n_splits).split(D["M"], Y, groups):
             fold_prior = np.log(Y[tr].mean() / (1 - Y[tr].mean()))
             for s in range(S):
-                mdl = LogisticRegression().fit(D["M"][tr, [s]], Y[tr])
-                llr_oof[te, s] = mdl.decision_function(D["M"][te, [s]]) - fold_prior
+                mdl = LogisticRegression().fit(D["M"][tr][:, [s]], Y[tr])
+                llr_oof[te, s] = mdl.decision_function(D["M"][te][:, [s]]) - fold_prior
             # Train quality estimators on inner-fold correctness labels from tr only.
             inner_llr = crossfit_llr(D["M"][tr], Y[tr], groups[tr])
             inner_correct = (inner_llr > 0) == (Y[tr, None] == 1)
             for s in range(S):
-                q_model = hgb().fit(D["QF"][tr, s], inner_correct[:, s])
-                qoof_te = q_model.predict_proba(D["QF"][te, s])[:, 1]
+                q_model = hgb().fit(D["QF"][tr, s][:, self.qcols], inner_correct[:, s])
+                qoof_te = q_model.predict_proba(D["QF"][te, s][:, self.qcols])[:, 1]
                 qoof[te, s] = qoof_te
 
         # Full-training quality labels still come from held-out base predictions.
         correct_oof = (llr_oof > 0) == (Y[:, None] == 1)
-        self.qm = [hgb().fit(D["QF"][:, s], correct_oof[:, s]) for s in range(S)]
+        self.qm = [hgb().fit(D["QF"][:, s][:, self.qcols], correct_oof[:, s]) for s in range(S)]
         self.q_corr = [spearmanr(qoof[:, s], correct_oof[:, s]).statistic for s in range(S)]
         self.q_brier = [np.mean((qoof[:, s] - correct_oof[:, s]) ** 2) for s in range(S)]
         self.q_ece = [ece(qoof[:, s], correct_oof[:, s]) for s in range(S)]
@@ -261,7 +273,7 @@ class Fusion:
                          for s in range(S)], axis=1)
 
     def quality(self, QF):
-        return np.stack([self.qm[s].predict_proba(QF[:, s])[:, 1] for s in range(S)], axis=1)
+        return np.stack([self.qm[s].predict_proba(QF[:, s][:, self.qcols])[:, 1] for s in range(S)], axis=1)
 
     def scores(self, D):
         """يرجع logit لكل نظام لكل إطار. D["REL"] يُستخدم لنظام oracle فقط."""
@@ -399,181 +411,259 @@ def node_scores(model, runs_by_node, n):
 # ----------------------------------------------------------------------------
 # 5) التجربة
 # ----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
+# 5) التجربة (عدة بذور، فواصل ثقة، فروق مزدوجة، سجل تشغيل، تصدير replay)
+# ----------------------------------------------------------------------------
+CONDS = {
+    "clean":     Cfg(dust=(0, .15), wind=(0, .15), p_fault=0.0, p_silent=.3),
+    "degraded":  Cfg(dust=(0, .5),  wind=(0, .5),  p_fault=.3,  p_silent=.3),
+    "shift":     Cfg(dust=(.6, 1.), wind=(.6, 1.), p_fault=.3,  p_silent=.3),
+    "silent_rf": Cfg(dust=(0, .5),  wind=(0, .5),  p_fault=.3,  p_silent=1.0),
+}
+TRAIN_CFG = Cfg(dust=(0, .5), wind=(0, .5), p_fault=.3, p_silent=.3)
+REPLAY_CFGS = {   # سيناريوهات الواجهة؛ dust وwind خارج مدى التدريب عمداً (shift)
+    "clear":  Cfg(dust=(0, .05), wind=(0, .05), p_fault=0, p_silent=0),
+    "dust":   Cfg(dust=(.8, .85), wind=(0, .05), p_fault=0, p_silent=0),
+    "wind":   Cfg(dust=(0, .05), wind=(.8, .85), p_fault=0, p_silent=0),
+    "silent": Cfg(dust=(0, .05), wind=(0, .05), p_fault=0, p_silent=1.0),
+}
+
+
+def poisson_ci(n, hours):
+    lo = 0.0 if n == 0 else chi2.ppf(0.025, 2 * n) / 2 / hours
+    return lo, chi2.ppf(0.975, 2 * n + 2) / 2 / hours
+
+
+def score_all(models, D):
+    sc = models[0].scores(D)
+    sc["noamp"] = models[1].scores(D)["learned"]
+    return sc
+
+
 def md_table(head, rows):
     out = ["| " + " | ".join(head) + " |", "|" + "|".join(["---"] * len(head)) + "|"]
     out += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows]
     return "\n".join(out)
 
 
+def run_once(a, k):
+    """تشغيل كامل ببذرة تدريب/تقييم واحدة k. يرجع مصفوفات خام للتجميع عبر البذور."""
+    off = k * 1_000_000
+    tr = build(off, TRAIN_CFG, a.n_train // 2, a.n_train // 2, 0)
+    Dtr = flat(tr["tgt"] + tr["bgs"])
+    models = (Fusion().fit(Dtr, seed=k), Fusion(qcols=NO_AMP_COLS).fit(Dtr, seed=k))
+
+    va = build(off + 10_000, TRAIN_CFG, a.n_val, a.n_val, a.n_bg_long)
+    Dv = flat(va["tgt"] + va["bgs"])
+    sc_v = score_all(models, Dv)
+    platt = {key: fit_platt(sc_v[key], Dv["Y"]) for key in CALIBRATED}      # المعايرة على التحقق فقط
+    sc_vl = score_all(models, flat(va["bgl"]))
+    cache = {}
+
+    def thr_for(key, W, N):                                                  # العتبات من التحقق فقط
+        if (key, W, N) not in cache:
+            sm = [cma(z, W) for z in split(sc_vl[key], va["bgl"])]
+            cache[(key, W, N)] = pick_threshold(sm, a.far, N)
+        return cache[(key, W, N)]
+
+    R = dict(cond={}, froc={}, e4={}, e8={}, qdiag=[])
+    for ci, (cname, cfg) in enumerate(CONDS.items()):
+        te = build(off + 20_000 + 1000 * ci, cfg, a.n_test, a.n_test, a.n_bg_long)
+        D_fe, D_t, D_l = flat(te["tgt"] + te["bgs"]), flat(te["tgt"]), flat(te["bgl"])
+        sc_fe, sc_t, sc_l = score_all(models, D_fe), score_all(models, D_t), score_all(models, D_l)
+        out = {"_fk": np.array([r["fault"] for r in te["tgt"]])}
+        for name, key, W, N in VARIANTS:
+            W, N = W or a.W, N or a.N
+            thr = thr_for(key, W, N)
+            sm_t = [cma(z, W) for z in split(sc_t[key], te["tgt"])]
+            sm_l = [cma(z, W) for z in split(sc_l[key], te["bgl"])]
+            det, lat, _ = detect_stats(sm_t, te["tgt"], thr, N)
+            ev = sum(len(events(confirmed(x, thr, N))) for x in sm_l)
+            hrs = sum(len(x) for x in sm_l) / 3600.0
+            p = platt[key](sc_fe[key]) if key in CALIBRATED else sigmoid(sc_fe[key])
+            pts = sorted((far_per_hour(sm_l, th, N), detect_stats(sm_t, te["tgt"], th, N)[0].mean())
+                         for th in np.r_[candidates(sm_l)[::6], candidates(sm_l)[-1]])
+            ok = [d for f, d in pts if f <= 1.0]
+            out[name] = dict(det=det, lat=lat, ev=ev, hrs=hrs, ece=ece(p, D_fe["Y"]),
+                             brier=float(np.mean((p - D_fe["Y"]) ** 2)), far1=max(ok) if ok else 0.0)
+            if name in MAIN:
+                R["froc"].setdefault(cname, {})[name] = pts
+        R["cond"][cname] = out
+        if cname == "degraded":
+            for W in (1, 3, 5, 10, 20):
+                thr = thr_for("learned", W, a.N)
+                sm_t = [cma(z, W) for z in split(sc_t["learned"], te["tgt"])]
+                sm_l = [cma(z, W) for z in split(sc_l["learned"], te["bgl"])]
+                det, lat, _ = detect_stats(sm_t, te["tgt"], thr, a.N)
+                R["e4"][W] = dict(det=det, lat=lat, ev=sum(len(events(confirmed(x, thr, a.N))) for x in sm_l),
+                                  hrs=sum(len(x) for x in sm_l) / 3600.0)
+
+    # E8: عدد العقد
+    cfg = CONDS["degraded"]
+    _, vl = build_nodes(off + 30_000, cfg, 0, a.n_bg_long)
+    tt, tl = build_nodes(off + 40_000, cfg, a.n_test, a.n_bg_long)
+    for n in (1, 2, 3):
+        sm_v = [cma(z, a.W) for z in split(node_scores(models[0], vl, n), vl[0])]
+        thr = pick_threshold(sm_v, a.far, a.N)
+        sm_t = [cma(z, a.W) for z in split(node_scores(models[0], tt, n), tt[0])]
+        sm_l = [cma(z, a.W) for z in split(node_scores(models[0], tl, n), tl[0])]
+        det, lat, _ = detect_stats(sm_t, tt[0], thr, a.N)
+        R["e8"][n] = dict(det=det, lat=lat, ev=sum(len(events(confirmed(x, thr, a.N))) for x in sm_l),
+                          hrs=sum(len(x) for x in sm_l) / 3600.0)
+
+    # تشخيص مقدّر الجودة على بيانات التحقق (Spearman مع صحة قرار الحساس)
+    for mi, mdl in enumerate(models):
+        llr, q = mdl.llr(Dv["M"]), mdl.quality(Dv["QF"])
+        corr = (llr > 0) == (Dv["Y"][:, None] == 1)
+        R["qdiag"].append([float(spearmanr(q[:, s], corr[:, s]).statistic) for s in range(S)])
+
+    if k == 0 and a.export_replay:
+        export_replay(a.export_replay, models[0], platt["learned"], a)
+    return R
+
+
+def export_replay(path, model, platt_learned, a):
+    """يصدّر تشغيلاً اصطناعياً مسجّلاً لكل سيناريو واجهة: [y, q_a, q_t, q_rf, p_learned, p_fixed]."""
+    scen = {}
+    for i, (name, cfg) in enumerate(REPLAY_CFGS.items()):
+        run = simulate_run(900_000_000 + i, 120, True, cfg)
+        D = flat([run])
+        sc = model.scores(D)
+        q = model.quality(D["QF"])
+        p_l, p_f = platt_learned(sc["learned"]), sigmoid(sc["fixed"])
+        frames = [[int(D["Y"][t])] + [round(float(v), 3) for v in q[t]] + [round(float(p_l[t]), 3), round(float(p_f[t]), 3)]
+                  for t in range(len(D["Y"]))]
+        scen[name] = dict(t_in=int(run["t_in"]), frames=frames)
+    meta = dict(generated_by="murasid_sim.py --export-replay", note="تشغيل اصطناعي واحد لكل سيناريو؛ ليس أداءً ميدانياً",
+                columns=["y", "q_acoustic", "q_thermal", "q_rf", "p_learned", "p_fixed"], far_target_per_hr=a.far)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(dict(meta=meta, scenarios=scen), f, ensure_ascii=False, separators=(",", ":"))
+    print("تم تصدير replay:", path)
+
+
+def sha(path):
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()[:16]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n-train", type=int, default=400)
+    ap.add_argument("--n-val", type=int, default=100)
     ap.add_argument("--n-test", type=int, default=200)
     ap.add_argument("--n-bg-long", type=int, default=200)
     ap.add_argument("--far", type=float, default=2.0)
     ap.add_argument("--W", type=int, default=5)
     ap.add_argument("--N", type=int, default=3)
+    ap.add_argument("--seeds", type=int, default=1, help="عدد بذور التدريب/التقييم المستقلة")
+    ap.add_argument("--export-replay", default=None, help="مسار replay.json للواجهة")
     ap.add_argument("--out", default="results")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    report = [f"# نتائج المحاكاة (هدف FAR={a.far}/ساعة، W={a.W}, N={a.N})\n",
-              "> كل الأرقام من محاكاة بمعاملات اخترتها أنا؛ هي مؤشر على الجدوى وليست أداءً ميدانياً.\n"]
-    rng = np.random.default_rng(0)
+    Rs = [run_once(a, k) for k in range(a.seeds)]
+    rng = np.random.default_rng(12345)
+    pool = lambda c, n, f: np.concatenate([R["cond"][c][n][f] for R in Rs])
+    rep = [f"# نتائج المحاكاة: {a.seeds} بذرة، هدف FAR={a.far}/ساعة، W={a.W}, N={a.N}\n",
+           "> محاكاة اصطناعية بمعاملات توضيحية؛ النتائج استكشافية وليست أداءً ميدانياً. "
+           "الأرقام مجمَّعة عبر البذور (تشغيلات مستقلة)، وفواصل الثقة Bootstrap على مستوى التشغيلة، "
+           "وFAR بفاصل Poisson. الفروق مزدوجة (نفس التشغيلات) مقابل `learned`.\n"]
+    csv = ["condition,system,detection,far_per_hr,far_lo,far_hi,lat_p50,lat_p95,ece,brier,diff_vs_learned_pp,diff_lo,diff_hi,mcnemar_holm"]
 
-    # --- تدريب / تحقق (بذور منفصلة) ---
-    train_cfg = Cfg(dust=(0, .5), wind=(0, .5), p_fault=.3, p_silent=.3)
-    tr = build(0, train_cfg, a.n_train // 2, a.n_train // 2, 0)
-    model = Fusion().fit(flat(tr["tgt"] + tr["bgs"]))
-    print("تشخيص مقدّر الجودة (OOF):", dict(zip(SENSORS, zip(np.round(model.q_corr, 3),
-          np.round(model.q_brier, 3), np.round(model.q_ece, 3)))))
-    report.append("**مقدّر الجودة على تنبؤات OOF (تدريب فقط):** Spearman مع صحة القرار، Brier، ECE. "
-                  + "؛ ".join(f"{n}=({c:.2f}, {b:.3f}, {e:.3f})"
-                              for n, c, b, e in zip(SENSORS, model.q_corr, model.q_brier, model.q_ece)) + "\n")
+    qd = np.mean([R["qdiag"] for R in Rs], axis=0)
+    rep += ["**ارتباط Spearman بين الجودة المقدّرة وصحة قرار الحساس (تحقق):**",
+            md_table(["نموذج الجودة"] + SENSORS, [["كل المؤشرات"] + [f"{v:.2f}" for v in qd[0]],
+                                                  ["بدون مؤشرات السعة"] + [f"{v:.2f}" for v in qd[1]]]), ""]
 
-    va = build(10_000, train_cfg, 100, 100, a.n_bg_long)
-    Dv = flat(va["tgt"] + va["bgs"])
-    sc_v = model.scores(Dv)
-    platt = {k: fit_platt(sc_v[k], Dv["Y"]) for k in CALIBRATED}     # المعايرة على التحقق فقط
-    sc_vl = model.scores(flat(va["bgl"]))
-    thr_cache = {}
-
-    def get_thr(key, W, N):
-        if (key, W, N) not in thr_cache:
-            sm = [cma(z, W) for z in split(sc_vl[key], va["bgl"])]
-            thr_cache[(key, W, N)] = pick_threshold(sm, a.far, N)    # العتبات من التحقق فقط
-        return thr_cache[(key, W, N)]
-
-    conditions = {
-        "clean":     Cfg(dust=(0, .15), wind=(0, .15), p_fault=0.0, p_silent=.3),
-        "degraded":  Cfg(dust=(0, .5),  wind=(0, .5),  p_fault=.3,  p_silent=.3),
-        "shift":     Cfg(dust=(.6, 1.), wind=(.6, 1.), p_fault=.3,  p_silent=.3),
-        "silent_rf": Cfg(dust=(0, .5),  wind=(0, .5),  p_fault=.3,  p_silent=1.0),
-    }
-    froc, rows_csv = {}, []
-
-    for ci, (cname, cfg) in enumerate(conditions.items()):
-        te = build(20_000 + 1000 * ci, cfg, a.n_test, a.n_test, a.n_bg_long)
-        D_fe, D_t, D_l = flat(te["tgt"] + te["bgs"]), flat(te["tgt"]), flat(te["bgl"])
-        sc_fe, sc_t, sc_l = model.scores(D_fe), model.scores(D_t), model.scores(D_l)
-
-        res, dets = {}, {}
-        for name, key, W, N in VARIANTS:
-            W, N = W or a.W, N or a.N
-            thr = get_thr(key, W, N)
-            sm_t = [cma(z, W) for z in split(sc_t[key], te["tgt"])]
-            sm_l = [cma(z, W) for z in split(sc_l[key], te["bgl"])]
-            det, lat, frac = detect_stats(sm_t, te["tgt"], thr, N)
-            far = far_per_hour(sm_l, thr, N)
-            boots = [det[rng.integers(0, len(det), len(det))].mean() for _ in range(1000)]
-            p = platt[key](sc_fe[key]) if key in CALIBRATED else sigmoid(sc_fe[key])
-            res[name] = dict(det=det.mean(), ci=np.percentile(boots, [2.5, 97.5]), far=far,
-                             p50=np.percentile(lat, 50) if len(lat) else np.nan,
-                             p95=np.percentile(lat, 95) if len(lat) else np.nan,
-                             ece=ece(p, D_fe["Y"]), brier=np.mean((p - D_fe["Y"]) ** 2))
-            dets[name] = det
-            raw_pts = sorted((far_per_hour(sm_l, th, N), detect_stats(sm_t, te["tgt"], th, N)[0].mean())
-                             for th in np.r_[candidates(sm_l)[::6], candidates(sm_l)[-1]])
-            # Event refractory merging can make raw FAR non-monotone as thresholds move.
-            # Plot the empirical upper envelope: best observed recall at FAR <= x.
-            pts, best_recall = [], 0.0
-            for far_point, recall_point in raw_pts:
-                best_recall = max(best_recall, recall_point)
-                pts.append((far_point, best_recall))
-            ok = [d for f, d in pts if f <= 1.0]
-            res[name]["det_far1"] = max(ok) if ok else 0.0   # من FROC: عتبة مختارة على الاختبار، للمقارنة فقط
-            if name in MAIN:
-                froc.setdefault(cname, {})[name] = pts
-
-        others = [n for n, *_ in VARIANTS if n != "learned"]
-        pv = [mcnemar_exact(dets[k], dets["learned"]) for k in others]
-        padj = dict(zip(others, holm(np.array(pv))))
-
+    for cname in CONDS:
+        names = [v[0] for v in VARIANTS]
+        dets = {n: pool(cname, n, "det") for n in names}
+        n_ep = len(dets["learned"])
+        idx = rng.integers(0, n_ep, (1000, n_ep))
+        bm = {n: dets[n][idx].mean(1) for n in names}
+        others = [n for n in names if n != "learned"]
+        padj = dict(zip(others, holm(np.array([mcnemar_exact(dets[n], dets["learned"]) for n in others]))))
         rows = []
-        for name, *_ in VARIANTS:
-            r = res[name]
-            rows.append([name, f"{100 * r['det']:.1f}", f"[{100 * r['ci'][0]:.0f}, {100 * r['ci'][1]:.0f}]",
-                         f"{r['far']:.2f}", f"{r['p50']:.0f}", f"{r['p95']:.0f}",
-                         f"{r['ece']:.3f}", f"{r['brier']:.3f}", f"{100 * r['det_far1']:.0f}",
-                         f"{padj[name]:.2g}" if name in padj else "-"])
-            rows_csv.append([cname, name, r["det"], r["far"], r["p50"], r["p95"], r["ece"], r["brier"]])
-        head = ["النظام", "رصد %", "CI95", "FAR/س (اختبار)", "p50 (ث)", "p95 (ث)", "ECE", "Brier", "رصد % عند FAR≤1 (استكشافي)", "p(Holm) مقابل learned · McNemar"]
-        title = f"## الظرف: {cname}"
-        print("\n" + title + "\n" + md_table(head, rows))
-        report += [title, md_table(head, rows), ""]
-        raw = ece(sigmoid(sc_fe["learned"]), D_fe["Y"])
-        report.append(f"ECE لـ learned قبل المعايرة {raw:.3f} وبعدها {res['learned']['ece']:.3f}\n")
-
-        # E2: الرصد حسب نوع العطل (في الظرف المتدهور)
+        for n in names:
+            lat = pool(cname, n, "lat")
+            ev = sum(R["cond"][cname][n]["ev"] for R in Rs)
+            hrs = sum(R["cond"][cname][n]["hrs"] for R in Rs)
+            flo, fhi = poisson_ci(ev, hrs)
+            ci = np.percentile(bm[n], [2.5, 97.5])
+            d = bm[n] - bm["learned"]
+            dlo, dhi = np.percentile(d, [2.5, 97.5])
+            sd = np.std([R["cond"][cname][n]["det"].mean() for R in Rs]) if a.seeds > 1 else float("nan")
+            ece_m = np.mean([R["cond"][cname][n]["ece"] for R in Rs])
+            br = np.mean([R["cond"][cname][n]["brier"] for R in Rs])
+            f1 = np.mean([R["cond"][cname][n]["far1"] for R in Rs])
+            p50, p95 = (np.percentile(lat, 50), np.percentile(lat, 95)) if len(lat) else (np.nan, np.nan)
+            diff = 100 * (dets[n].mean() - dets["learned"].mean())
+            rows.append([n, f"{100 * dets[n].mean():.1f}", f"[{100 * ci[0]:.0f}, {100 * ci[1]:.0f}]",
+                         "-" if np.isnan(sd) else f"{100 * sd:.1f}",
+                         f"{ev / hrs:.2f} [{flo:.2f}, {fhi:.2f}]", f"{p50:.0f}", f"{p95:.0f}",
+                         f"{ece_m:.3f}", f"{br:.3f}", f"{100 * f1:.0f}",
+                         "-" if n == "learned" else f"{diff:+.1f} [{100 * dlo:+.0f}, {100 * dhi:+.0f}]",
+                         f"{padj[n]:.2g}" if n in padj else "-"])
+            csv.append(",".join(str(x) for x in [cname, n, dets[n].mean(), ev / hrs, flo, fhi, p50, p95, ece_m, br,
+                                                  diff, 100 * dlo, 100 * dhi, padj.get(n, "")]))
+        head = ["النظام", "رصد %", "CI95", "SD بين البذور (نقطة مئوية)", "FAR/س [CI95]", "p50 ث", "p95 ث", "ECE", "Brier",
+                "رصد % عند FAR≤1 (FROC، استكشافي)", "فرق عن learned (ن.م.) [CI]", "p(McNemar+Holm)"]
+        rep += [f"## الظرف: {cname}", md_table(head, rows), ""]
         if cname == "degraded":
+            fk = np.concatenate([R["cond"][cname]["_fk"] for R in Rs])
             kinds = ["none", "dropout", "drift", "stuck", "burst"]
-            fk = np.array([r["fault"] for r in te["tgt"]])
-            rows2 = []
-            for name in ["rf", "fixed", "rule", "learned", "oracle"]:
-                rows2.append([name] + [f"{100 * dets[name][fk == k].mean():.0f} (n={int((fk == k).sum())})"
-                                       for k in kinds])
-            t2 = "### E2: الرصد % حسب نوع العطل (الظرف المتدهور)"
-            print("\n" + t2 + "\n" + md_table(["النظام"] + kinds, rows2))
-            report += [t2, md_table(["النظام"] + kinds, rows2), ""]
-
-            # E4: مفاضلة الزمن (طول النافذة) لنظام learned
-            rows4 = []
+            r2 = [[n] + [f"{100 * dets[n][fk == kd].mean():.0f} (n={int((fk == kd).sum())})" for kd in kinds]
+                  for n in ["rf", "fixed", "rule", "learned", "oracle"]]
+            rep += ["### E2: الرصد % حسب نوع العطل (الظرف المتدهور)", md_table(["النظام"] + kinds, r2), ""]
+            r4 = []
             for W in (1, 3, 5, 10, 20):
-                thr = get_thr("learned", W, a.N)
-                sm_t = [cma(z, W) for z in split(sc_t["learned"], te["tgt"])]
-                sm_l = [cma(z, W) for z in split(sc_l["learned"], te["bgl"])]
-                det, lat, _ = detect_stats(sm_t, te["tgt"], thr, a.N)
-                rows4.append([W, f"{100 * det.mean():.1f}", f"{far_per_hour(sm_l, thr, a.N):.2f}",
-                              f"{np.percentile(lat, 50):.0f}" if len(lat) else "-",
-                              f"{np.percentile(lat, 95):.0f}" if len(lat) else "-"])
-            t4 = f"### E4: مفاضلة النافذة الزمنية W (N={a.N}، عتبة لكل W من التحقق)"
-            print("\n" + t4 + "\n" + md_table(["W", "رصد %", "FAR/س", "p50 (ث)", "p95 (ث)"], rows4))
-            report += [t4, md_table(["W", "رصد %", "FAR/س", "p50 (ث)", "p95 (ث)"], rows4), ""]
+                e = [R["e4"][W] for R in Rs]
+                det = np.concatenate([x["det"] for x in e]); lat = np.concatenate([x["lat"] for x in e])
+                ev, hrs = sum(x["ev"] for x in e), sum(x["hrs"] for x in e)
+                r4.append([W, f"{100 * det.mean():.1f}", f"{ev / hrs:.2f}", f"{np.percentile(lat, 50):.0f}",
+                           f"{np.percentile(lat, 95):.0f}"])
+            rep += [f"### E4: النافذة الزمنية W (N={a.N}؛ عتبة لكل W من التحقق)",
+                    md_table(["W", "رصد %", "FAR/س", "p50 ث", "p95 ث"], r4), ""]
 
-    # --- E8: عدد العقد (الظرف المتدهور) ---
-    cfg = conditions["degraded"]
-    _, vl = build_nodes(30_000, cfg, 0, a.n_bg_long)
-    tt, tl = build_nodes(40_000, cfg, a.n_test, a.n_bg_long)
-    rows8 = []
+    r8 = []
     for n in (1, 2, 3):
-        sm_v = [cma(z, a.W) for z in split(node_scores(model, vl, n), vl[0])]
-        thr = pick_threshold(sm_v, a.far, a.N)
-        sm_t = [cma(z, a.W) for z in split(node_scores(model, tt, n), tt[0])]
-        sm_l = [cma(z, a.W) for z in split(node_scores(model, tl, n), tl[0])]
-        det, lat, _ = detect_stats(sm_t, tt[0], thr, a.N)
-        boots = [det[rng.integers(0, len(det), len(det))].mean() for _ in range(1000)]
-        ci = np.percentile(boots, [2.5, 97.5])
-        rows8.append([n, f"{100 * det.mean():.1f}", f"[{100 * ci[0]:.0f}, {100 * ci[1]:.0f}]",
-                      f"{far_per_hour(sm_l, thr, a.N):.2f}",
-                      f"{np.percentile(lat, 50):.0f}" if len(lat) else "-"])
-    h8 = ["عدد العقد", "رصد %", "CI95", "FAR/س", "p50 (ث)"]
-    print("\n### E8: عدد العقد (الظرف المتدهور)\n" + md_table(h8, rows8))
-    report += ["### E8: عدد العقد (الظرف المتدهور)", md_table(h8, rows8), ""]
+        e = [R["e8"][n] for R in Rs]
+        det = np.concatenate([x["det"] for x in e]); lat = np.concatenate([x["lat"] for x in e])
+        ev, hrs = sum(x["ev"] for x in e), sum(x["hrs"] for x in e)
+        flo, fhi = poisson_ci(ev, hrs)
+        ci = np.percentile([det[rng.integers(0, len(det), len(det))].mean() for _ in range(1000)], [2.5, 97.5])
+        r8.append([n, f"{100 * det.mean():.1f}", f"[{100 * ci[0]:.0f}, {100 * ci[1]:.0f}]",
+                   f"{ev / hrs:.2f} [{flo:.2f}, {fhi:.2f}]", f"{np.percentile(lat, 50):.0f}"])
+    rep += ["### E8: عدد العقد (الظرف المتدهور). تنبيه: FAR غير متطابق تماماً بين الصفوف، فجزء من الفرق من نقطة التشغيل.",
+            md_table(["عدد العقد", "رصد %", "CI95", "FAR/س [CI95]", "p50 ث"], r8), ""]
 
-    # --- رسم FROC ---
     try:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         fig, axs = plt.subplots(2, 2, figsize=(11, 8))
-        for ax, (cname, d) in zip(axs.ravel(), froc.items()):
-            for k, pts in d.items():
-                ax.plot([p[0] for p in pts], [p[1] for p in pts], label=k, ls="--" if k == "oracle" else "-")
-            ax.set(xlim=(0, 10), ylim=(0, 1.02), title=cname,
+        for ax, (cname, d) in zip(axs.ravel(), Rs[0]["froc"].items()):
+            for n, pts in d.items():
+                best, env = 0.0, []
+                for f, v in pts:
+                    best = max(best, v); env.append((f, best))
+                ax.plot([p[0] for p in env], [p[1] for p in env], label=n, ls="--" if n == "oracle" else "-")
+            ax.set(xlim=(0, 10), ylim=(0, 1.02), title=f"{cname} (seed 0, envelope)",
                    xlabel="false alarms / simulated hour", ylabel="detection rate")
             ax.grid(alpha=.3)
         axs[0, 0].legend(fontsize=8)
-        fig.tight_layout()
-        fig.savefig(os.path.join(a.out, "froc.png"), dpi=130)
-    except Exception as e:
+        fig.tight_layout(); fig.savefig(os.path.join(a.out, "froc.png"), dpi=130)
+    except Exception as e:   # الرسم اختياري
         print("تعذر الرسم:", e)
 
-    with open(os.path.join(a.out, "results.md"), "w", encoding="utf-8") as f:
-        f.write("\n".join(report))
-    with open(os.path.join(a.out, "results.csv"), "w", encoding="utf-8") as f:
-        f.write("condition,system,detection,far_per_hr,lat_p50,lat_p95,ece,brier\n")
-        for r in rows_csv:
-            f.write(",".join(str(x) for x in r) + "\n")
-    print(f"\nحُفظت: {a.out}/results.md و results.csv و froc.png")
+    p_md, p_csv = os.path.join(a.out, "results.md"), os.path.join(a.out, "results.csv")
+    open(p_md, "w", encoding="utf-8").write("\n".join(rep))
+    open(p_csv, "w", encoding="utf-8").write("\n".join(csv) + "\n")
+    meta = dict(args=vars(a), python=sys.version.split()[0], platform=platform.platform(), numpy=np.__version__,
+                scipy=scipy.__version__, sklearn=sklearn.__version__, script_sha256_16=sha(__file__),
+                results_md_sha256_16=sha(p_md), results_csv_sha256_16=sha(p_csv))
+    json.dump(meta, open(os.path.join(a.out, "run_meta.json"), "w"), indent=2, default=str)
+    print("\n".join(rep))
+    print(f"\nحُفظت المخرجات في {a.out}/ (results.md, results.csv, run_meta.json, froc.png)")
 
 
 if __name__ == "__main__":

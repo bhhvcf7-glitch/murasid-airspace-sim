@@ -10,7 +10,7 @@
 
 ## Preview
 
-The interactive dashboard is in [`web/`](web/). It includes a Three.js scene, orbit controls, scenario selection, sensor-quality cards, a synthetic alert feed, and Arabic/English UI. If WebGL is unavailable, it falls back to an animated 2.5D canvas view. The interface is a visual demonstration: its on-screen indicators are simple illustrative rules and are not outputs from the research model.
+The interactive dashboard is in [`web/`](web/). It includes a Three.js scene, orbit controls, scenario selection, sensor-quality cards, a synthetic alert feed, and Arabic/English UI. If WebGL is unavailable, it falls back to an animated 2.5D canvas view. The interface is a visual demonstration: its on-screen indicators are simple illustrative rules unless `web/replay.json` is present, in which case it replays one recorded synthetic episode per scenario (single seed, exported by `--export-replay`). Either way, nothing on screen is a field detection rate.
 
 ## Run locally
 
@@ -36,7 +36,9 @@ python -m pip install -r requirements.txt
 python murasid_sim.py --out results
 ```
 
-The command writes `results.md`, `results.csv`, and `froc.png` to the selected output folder. Options include `--n-train`, `--n-test`, `--n-bg-long`, `--far`, `--W`, and `--N`. Defaults are meant for a reproducible single-seed demonstration, not a final statistical study.
+The command writes `results.md`, `results.csv`, `run_meta.json` (arguments, library versions, script and output hashes) and `froc.png`. Options include `--seeds` (independent train/eval seeds; use 5 or more for reporting), `--n-train`, `--n-val`, `--n-test`, `--n-bg-long`, `--far`, `--W`, `--N`, and `--export-replay web/replay.json`. Results pool episodes across seeds; detection has bootstrap CIs, false alerts per hour have exact Poisson CIs, and differences against the learned fusion are paired.
+
+A smoke test runs in CI on every push (see `.github/workflows/ci.yml`); locally: `python murasid_sim.py --out /tmp/smoke --n-train 60 --n-val 30 --n-test 20 --n-bg-long 8`.
 
 ## Research design
 
@@ -69,7 +71,7 @@ There is no field validation. Results from one fixed seed are exploratory. Read 
 python -m http.server 8000 --directory web
 ```
 
-ثم افتحي <http://localhost:8000>. لتشغيل المحاكي:
+ثم افتح <http://localhost:8000>. لتشغيل المحاكي:
 
 ```bash
 python -m venv .venv
@@ -77,17 +79,32 @@ python -m pip install -r requirements.txt
 python murasid_sim.py --out results
 ```
 
-ينتج التشغيل `results.md` و`results.csv` و`froc.png`. استخدمي هذه الملفات كملخص تجريبي فقط، وكرري الدراسة ببذور متعددة قبل أي استنتاج.
+ينتج التشغيل `results.md` و`results.csv` و`froc.png`. استخدم هذه الملفات كملخص تجريبي فقط، وكرّر الدراسة ببذور متعددة (`--seeds 5`) قبل أي استنتاج.
 
 ### حدود مهمة
 
 المشهد ثلاثي الأبعاد واجهة توضيحية، بينما محرك التجارب نموذج اصطناعي مبسط لقنوات عددية؛ لا يحاكي فيزياء البيئة أو صورًا حرارية أو موجات صوتية وراديوية حقيقية. لا توجد معايرة بأجهزة ميدانية أو بيانات حقيقية في النسخة الحالية. كل المؤشرات داخل لوحة العرض اصطناعية ولا تمثل دقة كشف.
+
+## Latest results (3 independent seeds, pooled; synthetic, exploratory)
+
+Full tables are in [`results/results.md`](results/results.md); provenance is in `results/run_meta.json`.
+
+- **The learned stacker did not beat the fixed or rule-based fusion in detection** in this simulator (degraded: 70.2% vs 73.8% / 74.0%), and it was unstable across seeds (between-seed SD 6-10 points vs 1-4 for fixed). Its thresholds were more conservative (e.g. clean: 0.45 vs 1.10 false alerts/h), so raw detection differences are partly operating-point effects; the exploratory FAR≤1 column also shows it no better than fixed fusion. Its Brier score is the best of all systems (degraded: 0.102 vs 0.121).
+- **Quality features that carry target amplitude hurt.** Removing `abs(x)` and `rms/noise` from the quality estimator (`abl:q_no_amplitude`) *raised* detection at similar false-alert rates (degraded 77.3% vs 70.2%; silent-RF 55.5% vs 37.3%) even though the estimator's Spearman correlation with sensor correctness fell (about 0.2 vs 0.4). A high correlation can therefore reflect target evidence rather than reliability.
+- **A gap to the Oracle remains** (degraded +14 points, silent-RF +27 points over the learned fusion).
+- **Temporal confirmation helps** at comparable operating points (degraded FAR≤1: 58% vs 24% without it). Sensor-dropout training and the window length W (except W=20) had small or inconsistent effects.
+- **Fusion is robust to silent targets:** RF alone detects 7.2% of RF-silent targets; fixed fusion detects 49.5%.
+- **More nodes help under an independence assumption:** 77.3% -> 90.3% -> 92.7% for 1/2/3 nodes (false-alert rates 1.7 / 2.7 / 1.9 per hour, so the 1 -> 2 step is partly an operating-point effect).
+
+All numbers come from synthetic data with illustrative parameters. Nothing here estimates field performance.
 
 ## Project structure
 
 ```text
 web/                     Static 3D dashboard (Arabic / English)
 docs/                    Research protocol and limitations
-murasid_sim.py           Synthetic experiment runner
+murasid_sim.py           Synthetic experiment runner (multi-seed, CIs, replay export)
+results/                 Latest pooled results, run metadata, FROC plot
+.github/workflows/       Pages deploy + CI smoke test
 requirements.txt         Python dependencies
 ```

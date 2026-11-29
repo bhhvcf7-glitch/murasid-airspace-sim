@@ -4,15 +4,15 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const copy = {
   ar: {
     workspace:'مساحة العمل', overview:'نظرة عامة', simulation:'المحاكاة', sensors:'الحساسات', method:'المنهجية',
-    projectStatus:'مشروع بحثي', projectName:'توأم رقمي تجريبي', projectNote:'كل القراءات اصطناعية ولا تمثل أجهزة ميدانية.', buildLabel:'نسخة العرض', researcher:'مختبر مرصد',
+    projectStatus:'مشروع بحثي', projectName:'محاكاة تجريبية', projectNote:'كل القراءات اصطناعية ولا تمثل أجهزة ميدانية.', buildLabel:'نسخة العرض', researcher:'مختبر مرصد',
     crumbLab:'مختبر الرصد', crumbDash:'لوحة المحاكاة', offlineDemo:'محاكاة محلية', eyebrow:'مختبر الاستشعار متعدد المصادر',
     title:'صورة أوضح، من إشارات متعددة.', subtitle:'استكشف كيف تتغير موثوقية الرصد عندما تتعاون الحساسات في ظروف مختلفة.',
-    session:'جلسة تجريبية', sceneTitle:'المشهد ثلاثي الأبعاد', sceneSub:'بيئة اصطناعية · تحديث مباشر', scenario:'السيناريو', clear:'سماء صافية', dust:'غبار كثيف', wind:'رياح وضجيج', silent:'هدف بلا RF',
+    session:'جلسة تجريبية', sceneTitle:'المشهد ثلاثي الأبعاد', sceneSub:'بيئة اصطناعية · عرض متحرك', scenario:'السيناريو', clear:'سماء صافية', dust:'غبار كثيف', wind:'رياح وضجيج', silent:'هدف بلا RF',
     syntheticWorld:'عالم محاكاة', sector:'قطاع تجريبي', sensorNode:'عقدة حساس', syntheticTrack:'مسار اصطناعي', coverage:'نطاق توضيحي', dragHint:'اسحب لتدوير المشهد · عجلة الفأرة للتقريب',
     selectedTarget:'الهدف المحدد', tracked:'قيد التتبع', fusionConfidence:'مؤشر دمج توضيحي', runScenario:'شغّل السيناريو', airPicture:'ملخص المشهد', airPictureSub:'قراءات العرض الحالية',
     activeTracks:'مسارات اصطناعية', withinScenario:'ضمن السيناريو', alerts:'تنبيهات تجريبية', nodesOnline:'عقد العرض', recentSignals:'آخر الإشارات', clearAll:'مسح',
     researchNote:'تنبيه بحثي', researchNoteText:'المؤشرات المعروضة تعليمية واصطناعية؛ لا تتصل بحساسات أو أنظمة تشغيلية.',
-    sensorHealth:'حالة الحساسات', sensorHealthSub:'مؤشرات جودة محسوبة من الإشارات الاصطناعية', allSensors:'عدد العقد: ', active:'نشط', qualityEstimate:'تقدير جودة توضيحي', signalLevel:'مستوى الإشارة', acoustic:'الصوت', thermal:'حراري', fusion:'دمج الإشارات', adaptive:'دمج تجريبي', combinedScore:'مؤشر توضيحي', model:'النموذج', demoModel:'قواعد توضيحية',
+    sensorHealth:'حالة الحساسات', sensorHealthSub:'مؤشرات جودة توضيحية على مشهد اصطناعي', allSensors:'عدد العقد: ', active:'نشط', qualityEstimate:'تقدير جودة توضيحي', signalLevel:'مستوى الإشارة', acoustic:'الصوت', thermal:'حراري', fusion:'دمج الإشارات', adaptive:'دمج تجريبي', combinedScore:'مؤشر توضيحي', model:'النموذج', demoModel:'قواعد توضيحية',
     signalTrend:'تغيّر جودة الإشارة', signalTrendSub:'قراءة تجريبية خلال آخر 60 ثانية', now:'الآن', methodTitle:'كيف تُقرأ اللوحة؟', methodSub:'نموذج العرض الحالي',
     methodOne:'إشارات مولّدة', methodOneText:'المشهد ينتج قياسات اصطناعية لكل قناة.', methodTwo:'تقدير الجودة', methodTwoText:'المؤشرات هنا للعرض وليست نموذجًا مدرّبًا.', methodThree:'قرار توضيحي', methodThreeText:'مؤشر الدمج لا يمثل دقة كشف ميدانية.',
     footerNote:'محاكاة تعليمية · لا تستخدم لاتخاذ قرارات تشغيلية', projectDocs:'توثيق المشروع ↗', excellent:'ممتاز', good:'جيد', medium:'متوسط', weak:'منخفض',
@@ -20,15 +20,15 @@ const copy = {
   },
   en: {
     workspace:'WORKSPACE', overview:'Overview', simulation:'Simulation', sensors:'Sensors', method:'Method',
-    projectStatus:'RESEARCH PROJECT', projectName:'Digital twin prototype', projectNote:'All readings are synthetic, not field-device data.', buildLabel:'Demo build', researcher:'Murasid Lab',
+    projectStatus:'RESEARCH PROJECT', projectName:'Experimental simulation', projectNote:'All readings are synthetic, not field-device data.', buildLabel:'Demo build', researcher:'Murasid Lab',
     crumbLab:'Sensing lab', crumbDash:'Simulation dashboard', offlineDemo:'Local simulation', eyebrow:'MULTI-SENSOR AIRSPACE LAB',
     title:'A clearer picture, from many signals.', subtitle:'Explore how sensing confidence changes as channels work together under different conditions.',
-    session:'Demo session', sceneTitle:'3D environment', sceneSub:'Synthetic scene · live preview', scenario:'Scenario', clear:'Clear sky', dust:'Dense dust', wind:'Wind & noise', silent:'RF-silent target',
+    session:'Demo session', sceneTitle:'3D environment', sceneSub:'Synthetic scene · animated preview', scenario:'Scenario', clear:'Clear sky', dust:'Dense dust', wind:'Wind & noise', silent:'RF-silent target',
     syntheticWorld:'SIMULATED WORLD', sector:'DEMO SECTOR', sensorNode:'Sensor node', syntheticTrack:'Synthetic track', coverage:'Illustrative range', dragHint:'Drag to orbit · scroll to zoom',
     selectedTarget:'SELECTED OBJECT', tracked:'TRACKED', fusionConfidence:'Illustrative fusion indicator', runScenario:'Run scenario', airPicture:'Scene summary', airPictureSub:'Current demo readings',
     activeTracks:'Synthetic tracks', withinScenario:'in this scenario', alerts:'Demo alerts', nodesOnline:'Demo nodes', recentSignals:'Recent signals', clearAll:'Clear',
     researchNote:'Research note', researchNoteText:'All displayed indicators are synthetic and educational; no sensors or operational systems are connected.',
-    sensorHealth:'Sensor health', sensorHealthSub:'Quality indicators derived from synthetic signals', allSensors:'Nodes: ', active:'ACTIVE', qualityEstimate:'ILLUSTRATIVE QUALITY', signalLevel:'Signal level', acoustic:'Acoustic', thermal:'Thermal', fusion:'Signal fusion', adaptive:'DEMO FUSION', combinedScore:'Illustrative indicator', model:'Model', demoModel:'Rule-based demo',
+    sensorHealth:'Sensor health', sensorHealthSub:'Illustrative quality indicators on a synthetic scene', allSensors:'Nodes: ', active:'ACTIVE', qualityEstimate:'ILLUSTRATIVE QUALITY', signalLevel:'Signal level', acoustic:'Acoustic', thermal:'Thermal', fusion:'Signal fusion', adaptive:'DEMO FUSION', combinedScore:'Illustrative indicator', model:'Model', demoModel:'Rule-based demo',
     signalTrend:'Signal quality over time', signalTrendSub:'Synthetic readings · last 60 seconds', now:'NOW', methodTitle:'How to read this dashboard', methodSub:'Current demo model',
     methodOne:'Generated signals', methodOneText:'The scene generates synthetic readings for each channel.', methodTwo:'Quality estimate', methodTwoText:'These indicators are illustrative, not a trained model.', methodThree:'Illustrative decision', methodThreeText:'The fusion indicator is not field detection accuracy.',
     footerNote:'Educational simulation · not for operational decisions', projectDocs:'Project docs ↗', excellent:'Excellent', good:'Good', medium:'Moderate', weak:'Low',
@@ -304,13 +304,15 @@ function resizeScene() {
   camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix(); renderer.setSize(w, h);
 }
 
+const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 function animateScene() {
   if (!rendererAvailable) return;
   const delta = Math.min(clock.getDelta(), 0.05);
-  if (!paused) simulationTime += delta;
+  if (!paused && !reduceMotion) simulationTime += delta;
   controls.update();
   movers.forEach((m) => {
-    if (!paused) m.phase = (m.phase + delta * m.speed) % 1;
+    if (!paused && !reduceMotion) m.phase = (m.phase + delta * m.speed) % 1;
     const p = m.path.getPointAt(m.phase);
     const p2 = m.path.getPointAt((m.phase + 0.006) % 1);
     m.mesh.position.copy(p);
@@ -352,7 +354,7 @@ function updateLanguage() {
     if (copy[lang][key]) el.textContent = copy[lang][key];
   });
   $('languageToggle').textContent = lang === 'ar' ? 'EN' : 'عربي';
-  $('targetLabel').textContent = lang === 'ar' ? 'UAV · T-01' : 'UAV · T-01';
+  setTargetLabel();
   $('nodeCount').textContent = String(nodeCount).padStart(2, '0');
   $('toggleSensors').querySelector('span').textContent = `${t('allSensors')}${String(nodeCount).padStart(2, '0')}`;
   updateAlerts();
@@ -360,7 +362,31 @@ function updateLanguage() {
   drawChart();
 }
 
+let replay = null;
+let replayIdx = 0;
+
+async function loadReplay() {
+  try {
+    const res = await fetch('replay.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || !data.scenarios) return;
+    replay = data;
+    copy.ar.demoModel = 'إعادة تشغيل من المحاكي';
+    copy.en.demoModel = 'Simulator replay';
+    copy.ar.methodTwoText = 'الجودة والاحتمال من نموذج المحاكي على تشغيل اصطناعي مسجَّل (بذرة واحدة).';
+    copy.en.methodTwoText = 'Quality and probability come from the simulator model on one recorded synthetic episode (single seed).';
+    copy.ar.methodThreeText = 'احتمال الدمج معايَر على بيانات اصطناعية؛ لا يمثل دقة كشف ميدانية.';
+    copy.en.methodThreeText = 'Fusion probability is calibrated on synthetic data; it is not field detection accuracy.';
+    copy.ar.fusionConfidence = 'احتمال الدمج (محاكاة)';
+    copy.en.fusionConfidence = 'Fusion probability (simulated)';
+    replayIdx = 0;
+    updateLanguage();
+  } catch (e) { /* يبقى العرض التوضيحي */ }
+}
+
 function updateQualities() {
+  const frames = replay && replay.scenarios[scenario] ? replay.scenarios[scenario].frames : null;
   const base = scenarioScores[scenario];
   const jitter = Math.sin(simulationTime * 0.5) * 2.2;
   const visible = {
@@ -368,9 +394,18 @@ function updateQualities() {
     thermal: Math.max(4, Math.min(98, Math.round(base.thermal + Math.cos(simulationTime * 0.42) * 1.7))),
     rf: Math.max(4, Math.min(98, Math.round(base.rf + Math.sin(simulationTime * 0.31 + 1) * 1.4))),
   };
+  let fusion;
+  if (frames) {
+    // الإطار: [y, q_acoustic, q_thermal, q_rf, p_learned, p_fixed]
+    const f = frames[replayIdx % frames.length];
+    const pct = (v) => Math.max(1, Math.min(99, Math.round(v * 100)));
+    visible.acoustic = pct(f[1]); visible.thermal = pct(f[2]); visible.rf = pct(f[3]);
+    fusion = pct(f[4]);
+  } else {
+    const contribution = scenario === 'silent' ? [visible.acoustic, visible.thermal] : [visible.acoustic, visible.thermal, visible.rf];
+    fusion = Math.round(contribution.reduce((a, b) => a + b, 0) / contribution.length);
+  }
   qualities = visible;
-  const contribution = scenario === 'silent' ? [visible.acoustic, visible.thermal] : [visible.acoustic, visible.thermal, visible.rf];
-  const fusion = Math.round(contribution.reduce((a, b) => a + b, 0) / contribution.length);
   for (const key of ['acoustic', 'thermal', 'rf']) {
     const value = visible[key];
     $(`${key}Value`).innerHTML = `${value}<span>%</span>`;
@@ -394,9 +429,14 @@ function applyScenario() {
     terrainMaterial.color.setHex(data.terrain);
     rangeMeshes.forEach((ring) => { ring.material.opacity = scenario === 'dust' ? 0.13 : 0.25; });
   }
+  replayIdx = 0;
   updateQualities();
+  setTargetLabel();
+}
+
+function setTargetLabel() {
   const labels = { clear: 'T-01', dust: 'T-02', wind: 'T-03', silent: 'T-04' };
-  $('targetLabel').textContent = `${scenario === 'silent' ? 'UAV' : 'UAV'} · ${labels[scenario]}`;
+  $('targetLabel').textContent = `UAV · ${labels[scenario] || 'T-01'}`;
 }
 
 function addAlert(kind, time = null) {
@@ -501,7 +541,8 @@ function init() {
   applyScenario();
   refreshClock();
   window.setInterval(refreshClock, 1000);
-  window.setInterval(() => { if (!paused) updateQualities(); }, 1600);
+  window.setInterval(() => { if (!paused) { replayIdx += 1; updateQualities(); } }, 1000);
+  loadReplay();
 }
 
 init();

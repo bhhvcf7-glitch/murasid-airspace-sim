@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: Simulator smoke test
+        run: python murasid_sim.py --out /tmp/smoke --n-train 60 --n-val 30 --n-test 20 --n-bg-long 8 --seeds 1 --export-replay /tmp/smoke/replay.json
+      - name: Check outputs
+        run: |
+          test -s /tmp/smoke/results.md && test -s /tmp/smoke/run_meta.json && python -c "import json;d=json.load(open('/tmp/smoke/replay.json'));assert set(d['scenarios'])=={'clear','dust','wind','silent'}"
+      - name: JavaScript syntax check
+        run: node --input-type=module --check < web/app.js

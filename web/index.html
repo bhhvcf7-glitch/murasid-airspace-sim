@@ -14,7 +14,7 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
   </script>
-  <script type="module" src="app.js?v=2"></script>
+  <script type="module" src="app.js?v=3"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -33,7 +33,7 @@
       <div class="side-spacer"></div>
       <div class="project-card">
         <span class="project-kicker"><i></i><span data-i18n="projectStatus">مشروع بحثي</span></span>
-        <strong data-i18n="projectName">توأم رقمي تجريبي</strong>
+        <strong data-i18n="projectName">محاكاة تجريبية</strong>
         <p data-i18n="projectNote">كل القراءات اصطناعية ولا تمثل أجهزة ميدانية.</p>
         <div class="project-progress"><span></span></div>
         <small><span data-i18n="buildLabel">نسخة العرض</span><b>0.1.0</b></small>
@@ -59,7 +59,7 @@
       <section id="dashboard" class="page-intro">
         <div>
           <div class="eyebrow"><span class="eyebrow-line"></span><span data-i18n="eyebrow">مختبر الاستشعار متعدد المصادر</span></div>
-          <h1><span data-i18n="title">صورة أوضح، من إشارات متعددة.</span><span class="title-dot">.</span></h1>
+          <h1><span data-i18n="title">صورة أوضح، من إشارات متعددة</span><span class="title-dot">.</span></h1>
           <p data-i18n="subtitle">استكشف كيف تتغير موثوقية الرصد عندما تتعاون الحساسات في ظروف مختلفة.</p>
         </div>
         <div class="date-chip"><span class="date-icon">◷</span><span data-i18n="session">جلسة تجريبية</span><b id="clock">--:--:--</b></div>
@@ -70,7 +70,7 @@
           <div class="panel-header scene-header">
             <div class="panel-title-wrap">
               <div class="live-mark"><span></span><span></span></div>
-              <div><div class="panel-title" data-i18n="sceneTitle">المشهد ثلاثي الأبعاد</div><div class="panel-subtitle" data-i18n="sceneSub">بيئة اصطناعية · تحديث مباشر</div></div>
+              <div><div class="panel-title" data-i18n="sceneTitle">المشهد ثلاثي الأبعاد</div><div class="panel-subtitle" data-i18n="sceneSub">بيئة اصطناعية · عرض متحرك</div></div>
             </div>
             <div class="scene-controls">
               <label class="select-wrap"><span data-i18n="scenario">السيناريو</span><select id="scenarioSelect" aria-label="Scenario">
@@ -91,7 +91,7 @@
           </div>
           <div class="scene-footer">
             <div class="scene-readout"><span class="readout-label" data-i18n="selectedTarget">الهدف المحدد</span><b id="targetLabel">UAV · T-01</b><span class="target-state"><i></i><span data-i18n="tracked">قيد التتبع</span></span></div>
-            <div class="scene-readout"><span class="readout-label" data-i18n="fusionConfidence">ثقة الدمج التجريبية</span><b id="fusionValue">82<span>%</span></b><div class="mini-bar"><i id="fusionBar"></i></div></div>
+            <div class="scene-readout"><span class="readout-label" data-i18n="fusionConfidence">مؤشر دمج توضيحي</span><b id="fusionValue">82<span>%</span></b><div class="mini-bar"><i id="fusionBar"></i></div></div>
             <button id="runButton" class="primary-button" type="button"><span>▶</span><span data-i18n="runScenario">شغّل السيناريو</span></button>
           </div>
         </article>
@@ -120,7 +120,7 @@
       </section>
 
       <section id="method" class="bottom-grid">
-        <article class="panel trend-panel"><div class="panel-header"><div><div class="panel-title" data-i18n="signalTrend">تغيّر جودة الإشارة</div><div class="panel-subtitle" data-i18n="signalTrendSub">قراءة تجريبية خلال آخر 60 ثانية</div></div><div class="trend-legend"><span><i class="legend-a"></i>ACOUSTIC</span><span><i class="legend-b"></i>THERMAL</span><span><i class="legend-c"></i>RF</span></div></div><div class="chart-wrap"><canvas id="trendChart" height="116" aria-label="Synthetic signal quality trend"></canvas><div class="chart-axis"><span>−60s</span><span>−45s</span><span>−30s</span><span>−15s</span><span data-i18n="now">الآن</span></div></div></article>
+        <article class="panel trend-panel"><div class="panel-header"><div><div class="panel-title" data-i18n="signalTrend">تغيّر جودة الإشارة</div><div class="panel-subtitle" data-i18n="signalTrendSub">قراءة تجريبية خلال آخر 60 ثانية</div></div><div class="trend-legend"><span><i class="legend-a"></i>ACOUSTIC</span><span><i class="legend-b"></i>THERMAL</span><span><i class="legend-c"></i>RF</span></div></div><div class="chart-wrap"><canvas id="trendChart" height="116" role="img" aria-label="اتجاه جودة الحساسات الاصطناعية خلال الدقيقة الأخيرة (عرض توضيحي) / Synthetic sensor-quality trend over the last minute (illustrative)"></canvas><div class="chart-axis"><span>−60s</span><span>−45s</span><span>−30s</span><span>−15s</span><span data-i18n="now">الآن</span></div></div></article>
         <article class="panel method-panel"><div class="panel-header"><div><div class="panel-title" data-i18n="methodTitle">كيف تُقرأ اللوحة؟</div><div class="panel-subtitle" data-i18n="methodSub">نموذج العرض الحالي</div></div><span class="method-number">01 / 03</span></div><div class="method-content"><div class="method-step"><span>01</span><div><b data-i18n="methodOne">إشارات مولّدة</b><p data-i18n="methodOneText">المشهد ينتج قياسات اصطناعية لكل قناة.</p></div></div><div class="method-step"><span>02</span><div><b data-i18n="methodTwo">تقدير الجودة</b><p data-i18n="methodTwoText">المؤشرات هنا للعرض وليست نموذجًا مدرّبًا.</p></div></div><div class="method-step"><span>03</span><div><b data-i18n="methodThree">قرار توضيحي</b><p data-i18n="methodThreeText">مؤشر الدمج لا يمثل دقة كشف ميدانية.</p></div></div></div></article>
       </section>
       <footer class="footer"><span>© 2026 MURASID RESEARCH DEMO</span><span data-i18n="footerNote">محاكاة تعليمية · لا تستخدم لاتخاذ قرارات تشغيلية</span><a href="https://github.com/bhhvcf7-glitch/murasid-airspace-sim" target="_blank" rel="noreferrer" data-i18n="projectDocs">توثيق المشروع ↗</a></footer>

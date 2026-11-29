@@ -62,3 +62,12 @@ Begin with a pilot, then increase the number of episodes until confidence interv
 ## Reproducibility record
 
 Record the repository commit, Python and dependency versions, command-line parameters, seed ranges, and generated output hashes for each reported run. Keep raw outputs and summary tables together.
+
+
+## Reporting rules added in the review follow-up
+
+- Run at least 5 independent seeds (`--seeds 5`) before quoting numbers; report between-seed SD alongside pooled bootstrap CIs.
+- Report false alerts per hour with exact Poisson intervals and state when intervals do not contain the target rate.
+- Report paired differences against the learned fusion (percentage points with bootstrap CI), not only p-values; McNemar p-values are Holm-adjusted per condition.
+- Keep `run_meta.json` with every reported result (arguments, library versions, script and output hashes).
+- Include the `abl:q_no_amplitude` ablation whenever claiming a benefit from the quality estimator.
