@@ -1,4 +1,22 @@
-# Changelog (review follow-up)
+# Changelog
+
+## 0.2.0 (professional-level pass)
+
+**Science / protocol**
+- Quality-feature set (`all` vs `no_amp`) is chosen on validation data per seed (`--q-features auto`); the alternative is reported as `abl:q_alt_features`.
+- Threshold-free FROC columns (FROC@1, FROC@2, pAUC over FAR 0.25-4) for matched-FAR comparison; per-seed win counts and `per_seed.csv`.
+- Development seeds (`--seed-start 100`) separate from reporting seeds; hyper-parameters (quality model, stacker regularisation) explored there; defaults unchanged.
+- Reporting now uses 5 seeds. New finding documented: learned fusion helps in clean/degraded/silent-RF but fails under shift.
+
+**Engineering**
+- 15 unit tests and a CLI smoke test (`python -m unittest discover -s tests`), including a leakage guard (quality features are a pure function of measurements) and a regression test for the earlier indexing crash.
+- `pyproject.toml` with a `murasid-sim` entry point; CI matrix for Python 3.10-3.12 plus JavaScript syntax and `replay.json` schema checks.
+- `docs/MODEL_CARD.md`; limitations and protocol updated.
+
+**Dashboard**
+- Shows the fixed-fusion probability next to the learned-fusion probability when replaying simulator output.
+
+## 0.1.1 (review follow-up)
 
 ## Simulator (`murasid_sim.py`)
 - **Fixed a crash:** `M[idx, [sensor]]` returned a 1-D array; replaced with `M[idx][:, [sensor]]` (4 places).
@@ -17,3 +35,9 @@
 ## Project
 - Added CI smoke test (`.github/workflows/ci.yml`), minimum dependency versions, limitations and protocol updates, neutral Arabic wording in the README.
 - Not changed: third-party CDN dependencies (Three.js, fonts) and licensing; both are decisions for the repository owner.
+
+## Packaging and verification
+- Added `pyproject.toml` and the `murasid-sim` console command.
+- Added 16 automated tests across simulator, statistics, fusion, and CLI output.
+- Added the research model card and five-seed report with per-seed results and provenance.
+- Tightened validation wording and closed file handles in the CLI smoke test.

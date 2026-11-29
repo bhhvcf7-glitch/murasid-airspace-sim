@@ -7,7 +7,11 @@
     "far": 2.0,
     "W": 5,
     "N": 3,
-    "seeds": 3,
+    "seeds": 5,
+    "seed_start": 0,
+    "q_features": "auto",
+    "q_model": "hgb",
+    "stack_C": 1.0,
     "export_replay": "web/replay.json",
     "out": "results"
   },
@@ -16,7 +20,7 @@
   "numpy": "2.5.4",
   "scipy": "1.18.1",
   "sklearn": "1.9.1",
-  "script_sha256_16": "fd274e196e5b8358",
-  "results_md_sha256_16": "9b05711f33c138ad",
-  "results_csv_sha256_16": "196a91b9f0e31a39"
+  "script_sha256_16": "bbffd8e0125fd1d3",
+  "results_md_sha256_16": "d43ab46d41769cbb",
+  "results_csv_sha256_16": "6ec03bc6d7ef9372"
 }

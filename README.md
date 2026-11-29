@@ -6,7 +6,7 @@
 
 > **Research demo only.** The dashboard and simulator use synthetic data. They do not connect to sensors, identify real aircraft, provide field detection performance, or support operational response.
 
-[العربية](#العربية) · [English](#english) · [Research protocol](docs/RESEARCH_PROTOCOL.md) · [Limitations](docs/LIMITATIONS.md)
+[العربية](#العربية) · [English](#english) · [Research protocol](docs/RESEARCH_PROTOCOL.md) · [Limitations](docs/LIMITATIONS.md) · [Model card](docs/MODEL_CARD.md)
 
 ## Preview
 
@@ -32,13 +32,19 @@ Python 3.10 or later is recommended.
 python -m venv .venv
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
-python -m pip install -r requirements.txt
-python murasid_sim.py --out results
+python -m pip install .
+murasid-sim --out results
 ```
 
 The command writes `results.md`, `results.csv`, `run_meta.json` (arguments, library versions, script and output hashes) and `froc.png`. Options include `--seeds` (independent train/eval seeds; use 5 or more for reporting), `--n-train`, `--n-val`, `--n-test`, `--n-bg-long`, `--far`, `--W`, `--N`, and `--export-replay web/replay.json`. Results pool episodes across seeds; detection has bootstrap CIs, false alerts per hour have exact Poisson CIs, and differences against the learned fusion are paired.
 
-A smoke test runs in CI on every push (see `.github/workflows/ci.yml`); locally: `python murasid_sim.py --out /tmp/smoke --n-train 60 --n-val 30 --n-test 20 --n-bg-long 8`.
+Tests (unit tests plus a CLI smoke test; no extra dependencies):
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+CI runs them on Python 3.10-3.12 together with a JavaScript syntax check and a `replay.json` schema check. Extra options: `--seed-start` (use development seeds different from reporting seeds), `--q-features auto|all|no_amp`, `--q-model hgb|logit`, `--stack-C`.
 
 ## Research design
 
@@ -55,7 +61,7 @@ See [the protocol](docs/RESEARCH_PROTOCOL.md) for the split, metrics, ablations,
 
 The dashboard contains a rendered 3D scene. The Python experiment engine is **not** a physical 3D digital twin: it generates one-dimensional scalar measurements with simplified noise and target profiles. It does not generate thermal images, audio waveforms, or RF spectra. Simulator parameters are illustrative rather than calibrated to a real sensor specification. Do not describe the demo UI's indicator as a measured detection rate.
 
-There is no field validation. Results from one fixed seed are exploratory. Read [limitations](docs/LIMITATIONS.md) before quoting any numbers.
+There is no field validation. The checked-in five-seed results are synthetic and exploratory; rerun with independent seeds before drawing conclusions. Read [limitations](docs/LIMITATIONS.md) before quoting any numbers.
 
 ## العربية
 
@@ -75,28 +81,36 @@ python -m http.server 8000 --directory web
 
 ```bash
 python -m venv .venv
-python -m pip install -r requirements.txt
-python murasid_sim.py --out results
+python -m pip install .
+murasid-sim --out results
 ```
 
-ينتج التشغيل `results.md` و`results.csv` و`froc.png`. استخدم هذه الملفات كملخص تجريبي فقط، وكرّر الدراسة ببذور متعددة (`--seeds 5`) قبل أي استنتاج.
+ثبّت المشروع عبر `python -m pip install .` ثم شغّل `murasid-sim --out results --seeds 5`. ينتج التشغيل `results.md` و`results.csv` و`run_meta.json` و`froc.png`. النتائج اصطناعية واستكشافية فقط؛ لا تمثل أداءً ميدانياً.
 
 ### حدود مهمة
 
 المشهد ثلاثي الأبعاد واجهة توضيحية، بينما محرك التجارب نموذج اصطناعي مبسط لقنوات عددية؛ لا يحاكي فيزياء البيئة أو صورًا حرارية أو موجات صوتية وراديوية حقيقية. لا توجد معايرة بأجهزة ميدانية أو بيانات حقيقية في النسخة الحالية. كل المؤشرات داخل لوحة العرض اصطناعية ولا تمثل دقة كشف.
 
-## Latest results (3 independent seeds, pooled; synthetic, exploratory)
+## Latest results (5 independent seeds, 1000 test episodes per condition; synthetic, exploratory)
 
-Full tables are in [`results/results.md`](results/results.md); provenance is in `results/run_meta.json`.
+Full tables: [`results/results.md`](results/results.md); per-seed values: `results/per_seed.csv`; provenance: `results/run_meta.json`. Hyper-parameters were explored on separate development seeds (100-101); the quality-feature set is chosen on validation data per seed.
 
-- **The learned stacker did not beat the fixed or rule-based fusion in detection** in this simulator (degraded: 70.2% vs 73.8% / 74.0%), and it was unstable across seeds (between-seed SD 6-10 points vs 1-4 for fixed). Its thresholds were more conservative (e.g. clean: 0.45 vs 1.10 false alerts/h), so raw detection differences are partly operating-point effects; the exploratory FAR≤1 column also shows it no better than fixed fusion. Its Brier score is the best of all systems (degraded: 0.102 vs 0.121).
-- **Quality features that carry target amplitude hurt.** Removing `abs(x)` and `rms/noise` from the quality estimator (`abl:q_no_amplitude`) *raised* detection at similar false-alert rates (degraded 77.3% vs 70.2%; silent-RF 55.5% vs 37.3%) even though the estimator's Spearman correlation with sensor correctness fell (about 0.2 vs 0.4). A high correlation can therefore reflect target evidence rather than reliability.
-- **A gap to the Oracle remains** (degraded +14 points, silent-RF +27 points over the learned fusion).
-- **Temporal confirmation helps** at comparable operating points (degraded FAR≤1: 58% vs 24% without it). Sensor-dropout training and the window length W (except W=20) had small or inconsistent effects.
-- **Fusion is robust to silent targets:** RF alone detects 7.2% of RF-silent targets; fixed fusion detects 49.5%.
-- **More nodes help under an independence assumption:** 77.3% -> 90.3% -> 92.7% for 1/2/3 nodes (false-alert rates 1.7 / 2.7 / 1.9 per hour, so the 1 -> 2 step is partly an operating-point effect).
+| Condition | Learned vs fixed fusion (detection at validation-chosen thresholds) | Seeds where learned > fixed (detection / pAUC) |
+|---|---|---|
+| clean | 85.9% vs 81.6% | 5/5 / 5/5 |
+| degraded | 76.8% vs 72.8% | 5/5 / 4/5 |
+| silent-RF target | 51.9% vs 48.0% (RF alone: 7.4%) | 5/5 / 4/5 |
+| **shift (dust and wind beyond the training range)** | **61.1% vs 68.3%** | **0/5 / 2/5** |
 
-All numbers come from synthetic data with illustrative parameters. Nothing here estimates field performance.
+- **Where the learned fusion helps:** with matched false-alert rates (threshold-free FROC columns) it is modestly ahead in clean, degraded and silent-RF conditions, has the best or near-best Brier score, and recovers more channel-dropout cases (degraded: 53% vs 34% for fixed fusion, n=73).
+- **Where it fails:** under distribution shift it loses to fixed fusion and to RF alone (69.2%). The quality estimator and stacker do not extrapolate beyond the training conditions. This is the main open problem.
+- **Quality features matter:** features carrying target amplitude (`abs(x)`, `rms/noise`) give a higher Spearman correlation with sensor correctness (about 0.4 vs 0.2) but were rejected on validation in 4 of 5 seeds; correlation alone is not evidence of reliability estimation.
+- **Temporal confirmation is the largest single contributor** (degraded pAUC 64% vs 45% without it). Dropout training helps in degraded and silent-RF conditions; the effect in clean is mixed.
+- **Oracle gap remains** (degraded 83.6% vs 76.8%). The Oracle is a reference, not a ceiling: in clean conditions its threshold-free curve is not above the learned fusion.
+- **More nodes help under an independence assumption:** 79.3% -> 93.6% -> 95.4% for 1/2/3 nodes (false alerts 1.8 / 2.3 / 2.1 per hour).
+- Pooled p-values treat episodes as independent and understate training variability (between-seed SD is 4-10 points); use the per-seed counts above.
+
+All numbers come from synthetic data with illustrative parameters and do not estimate field performance.
 
 ## Project structure
 
@@ -104,7 +118,9 @@ All numbers come from synthetic data with illustrative parameters. Nothing here 
 web/                     Static 3D dashboard (Arabic / English)
 docs/                    Research protocol and limitations
 murasid_sim.py           Synthetic experiment runner (multi-seed, CIs, replay export)
-results/                 Latest pooled results, run metadata, FROC plot
+results/                 Latest pooled results, per-seed values, run metadata, FROC plot
+tests/                   Unit tests and CLI smoke test
+pyproject.toml           Packaging metadata (`murasid-sim` entry point)
 .github/workflows/       Pages deploy + CI smoke test
 requirements.txt         Python dependencies
 ```

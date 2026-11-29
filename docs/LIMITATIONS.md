@@ -22,3 +22,11 @@ Use language such as “in this synthetic simulation” when describing results.
 - **Replay is one seed.** `web/replay.json` shows one recorded synthetic episode per scenario; the dust and wind scenarios are deliberately outside the training range.
 - **Node fusion assumes independence.** E8 sums per-node evidence assuming independent weather, clutter and faults across nodes; real nodes share regional weather.
 - **Dashboard dependencies.** The page loads Three.js and fonts from third-party CDNs; self-host them (and pin integrity hashes) for offline or privacy-sensitive use.
+
+## Additional limitations (v0.2.0)
+
+- **Learned fusion does not generalize to unseen conditions.** Under shift (dust and wind beyond the training range) it is worse than fixed fusion in 5 of 5 seeds on detection; it should not be described as robust to distribution shift.
+- **Pooled tests overstate certainty.** Bootstrap intervals and McNemar tests pool episodes across seeds and ignore training variability; report between-seed SD and per-seed win counts alongside them.
+- **FROC columns are threshold-free but evaluated on test data**, so they compare systems fairly with each other but are not an unbiased estimate of deployed performance.
+- **Ablation row `abl:q_alt_features` is the non-selected feature set**, which differs by seed (mostly "all features").
+- **The Oracle's reliability definition is arbitrary**; it is a reference and can be matched or exceeded by learned systems on some metrics.

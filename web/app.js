@@ -12,7 +12,7 @@ const copy = {
     selectedTarget:'الهدف المحدد', tracked:'قيد التتبع', fusionConfidence:'مؤشر دمج توضيحي', runScenario:'شغّل السيناريو', airPicture:'ملخص المشهد', airPictureSub:'قراءات العرض الحالية',
     activeTracks:'مسارات اصطناعية', withinScenario:'ضمن السيناريو', alerts:'تنبيهات تجريبية', nodesOnline:'عقد العرض', recentSignals:'آخر الإشارات', clearAll:'مسح',
     researchNote:'تنبيه بحثي', researchNoteText:'المؤشرات المعروضة تعليمية واصطناعية؛ لا تتصل بحساسات أو أنظمة تشغيلية.',
-    sensorHealth:'حالة الحساسات', sensorHealthSub:'مؤشرات جودة توضيحية على مشهد اصطناعي', allSensors:'عدد العقد: ', active:'نشط', qualityEstimate:'تقدير جودة توضيحي', signalLevel:'مستوى الإشارة', acoustic:'الصوت', thermal:'حراري', fusion:'دمج الإشارات', adaptive:'دمج تجريبي', combinedScore:'مؤشر توضيحي', model:'النموذج', demoModel:'قواعد توضيحية',
+    sensorHealth:'حالة الحساسات', sensorHealthSub:'مؤشرات جودة توضيحية على مشهد اصطناعي', allSensors:'عدد العقد: ', active:'نشط', qualityEstimate:'تقدير جودة توضيحي', signalLevel:'مستوى الإشارة', acoustic:'الصوت', thermal:'حراري', fusion:'دمج الإشارات', adaptive:'دمج تجريبي', combinedScore:'مؤشر توضيحي', model:'النموذج', demoModel:'قواعد توضيحية', fixedRef:'الدمج الثابت (مرجع)',
     signalTrend:'تغيّر جودة الإشارة', signalTrendSub:'قراءة تجريبية خلال آخر 60 ثانية', now:'الآن', methodTitle:'كيف تُقرأ اللوحة؟', methodSub:'نموذج العرض الحالي',
     methodOne:'إشارات مولّدة', methodOneText:'المشهد ينتج قياسات اصطناعية لكل قناة.', methodTwo:'تقدير الجودة', methodTwoText:'المؤشرات هنا للعرض وليست نموذجًا مدرّبًا.', methodThree:'قرار توضيحي', methodThreeText:'مؤشر الدمج لا يمثل دقة كشف ميدانية.',
     footerNote:'محاكاة تعليمية · لا تستخدم لاتخاذ قرارات تشغيلية', projectDocs:'توثيق المشروع ↗', excellent:'ممتاز', good:'جيد', medium:'متوسط', weak:'منخفض',
@@ -28,7 +28,7 @@ const copy = {
     selectedTarget:'SELECTED OBJECT', tracked:'TRACKED', fusionConfidence:'Illustrative fusion indicator', runScenario:'Run scenario', airPicture:'Scene summary', airPictureSub:'Current demo readings',
     activeTracks:'Synthetic tracks', withinScenario:'in this scenario', alerts:'Demo alerts', nodesOnline:'Demo nodes', recentSignals:'Recent signals', clearAll:'Clear',
     researchNote:'Research note', researchNoteText:'All displayed indicators are synthetic and educational; no sensors or operational systems are connected.',
-    sensorHealth:'Sensor health', sensorHealthSub:'Illustrative quality indicators on a synthetic scene', allSensors:'Nodes: ', active:'ACTIVE', qualityEstimate:'ILLUSTRATIVE QUALITY', signalLevel:'Signal level', acoustic:'Acoustic', thermal:'Thermal', fusion:'Signal fusion', adaptive:'DEMO FUSION', combinedScore:'Illustrative indicator', model:'Model', demoModel:'Rule-based demo',
+    sensorHealth:'Sensor health', sensorHealthSub:'Illustrative quality indicators on a synthetic scene', allSensors:'Nodes: ', active:'ACTIVE', qualityEstimate:'ILLUSTRATIVE QUALITY', signalLevel:'Signal level', acoustic:'Acoustic', thermal:'Thermal', fusion:'Signal fusion', adaptive:'DEMO FUSION', combinedScore:'Illustrative indicator', model:'Model', demoModel:'Rule-based demo', fixedRef:'Fixed fusion (reference)',
     signalTrend:'Signal quality over time', signalTrendSub:'Synthetic readings · last 60 seconds', now:'NOW', methodTitle:'How to read this dashboard', methodSub:'Current demo model',
     methodOne:'Generated signals', methodOneText:'The scene generates synthetic readings for each channel.', methodTwo:'Quality estimate', methodTwoText:'These indicators are illustrative, not a trained model.', methodThree:'Illustrative decision', methodThreeText:'The fusion indicator is not field detection accuracy.',
     footerNote:'Educational simulation · not for operational decisions', projectDocs:'Project docs ↗', excellent:'Excellent', good:'Good', medium:'Moderate', weak:'Low',
@@ -395,16 +395,19 @@ function updateQualities() {
     rf: Math.max(4, Math.min(98, Math.round(base.rf + Math.sin(simulationTime * 0.31 + 1) * 1.4))),
   };
   let fusion;
+  let fixedRef = null;
   if (frames) {
     // الإطار: [y, q_acoustic, q_thermal, q_rf, p_learned, p_fixed]
     const f = frames[replayIdx % frames.length];
     const pct = (v) => Math.max(1, Math.min(99, Math.round(v * 100)));
     visible.acoustic = pct(f[1]); visible.thermal = pct(f[2]); visible.rf = pct(f[3]);
     fusion = pct(f[4]);
+    fixedRef = pct(f[5]);
   } else {
     const contribution = scenario === 'silent' ? [visible.acoustic, visible.thermal] : [visible.acoustic, visible.thermal, visible.rf];
     fusion = Math.round(contribution.reduce((a, b) => a + b, 0) / contribution.length);
   }
+  $('fixedRefValue').textContent = fixedRef === null ? '—' : `${fixedRef}%`;
   qualities = visible;
   for (const key of ['acoustic', 'thermal', 'rf']) {
     const value = visible[key];

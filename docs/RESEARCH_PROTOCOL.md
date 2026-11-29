@@ -71,3 +71,7 @@ Record the repository commit, Python and dependency versions, command-line param
 - Report paired differences against the learned fusion (percentage points with bootstrap CI), not only p-values; McNemar p-values are Holm-adjusted per condition.
 - Keep `run_meta.json` with every reported result (arguments, library versions, script and output hashes).
 - Include the `abl:q_no_amplitude` ablation whenever claiming a benefit from the quality estimator.
+
+## Development vs reporting seeds (v0.2.0)
+
+Explore hyper-parameters with `--seed-start 100` (development seeds) and report with `--seed-start 0`. Choose the quality-feature set on validation data only (`--q-features auto`). Compare systems at matched false-alert rates with the threshold-free FROC columns (FROC@1, FROC@2, pAUC) in addition to detection at validation-chosen thresholds, and report per-seed win counts.
