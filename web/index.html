@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#09111a" />
+  <meta name="description" content="مرصد — محاكاة ثلاثية الأبعاد بحثية لدمج حساسات رصد الأجسام الجوية." />
+  <link rel="icon" type="image/svg+xml" href="mark.svg" />
+  <title>مرصد | MURASID — Airspace Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
+  </script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#top" aria-label="Murasid home">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span class="brand-copy"><strong>مِرْصَاد</strong><small>MURASID · AIRSPACE LAB</small></span>
+      </a>
+      <div class="side-label" data-i18n="workspace">مساحة العمل</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        <a class="nav-item active" href="#dashboard"><span class="nav-icon">◈</span><span data-i18n="overview">نظرة عامة</span><kbd>01</kbd></a>
+        <a class="nav-item" href="#simulation"><span class="nav-icon">⌘</span><span data-i18n="simulation">المحاكاة</span><kbd>02</kbd></a>
+        <a class="nav-item" href="#sensors"><span class="nav-icon">◎</span><span data-i18n="sensors">الحساسات</span><kbd>03</kbd></a>
+        <a class="nav-item" href="#method"><span class="nav-icon">▤</span><span data-i18n="method">المنهجية</span><kbd>04</kbd></a>
+      </nav>
+      <div class="side-spacer"></div>
+      <div class="project-card">
+        <span class="project-kicker"><i></i><span data-i18n="projectStatus">مشروع بحثي</span></span>
+        <strong data-i18n="projectName">توأم رقمي تجريبي</strong>
+        <p data-i18n="projectNote">كل القراءات اصطناعية ولا تمثل أجهزة ميدانية.</p>
+        <div class="project-progress"><span></span></div>
+        <small><span data-i18n="buildLabel">نسخة العرض</span><b>0.1.0</b></small>
+      </div>
+      <div class="profile-row">
+        <div class="avatar">م</div>
+        <div><strong data-i18n="researcher">مختبر مرصد</strong><small>LOCAL WORKSPACE</small></div>
+        <button class="more-btn" aria-label="More">•••</button>
+      </div>
+    </aside>
+
+    <main id="top" class="main-content">
+      <header class="topbar">
+        <div class="breadcrumbs"><span data-i18n="crumbLab">مختبر الرصد</span><b>/</b><strong data-i18n="crumbDash">لوحة المحاكاة</strong></div>
+        <div class="top-actions">
+          <span class="connection"><i></i><span data-i18n="offlineDemo">محاكاة محلية</span></span>
+          <button id="languageToggle" class="lang-toggle" type="button" aria-label="Switch language">EN</button>
+          <button class="icon-button" type="button" aria-label="Notifications">♧<i class="notification-dot"></i></button>
+          <div class="top-avatar">M</div>
+        </div>
+      </header>
+
+      <section id="dashboard" class="page-intro">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span><span data-i18n="eyebrow">مختبر الاستشعار متعدد المصادر</span></div>
+          <h1><span data-i18n="title">صورة أوضح، من إشارات متعددة.</span><span class="title-dot">.</span></h1>
+          <p data-i18n="subtitle">استكشف كيف تتغير موثوقية الرصد عندما تتعاون الحساسات في ظروف مختلفة.</p>
+        </div>
+        <div class="date-chip"><span class="date-icon">◷</span><span data-i18n="session">جلسة تجريبية</span><b id="clock">--:--:--</b></div>
+      </section>
+
+      <section id="simulation" class="overview-grid">
+        <article class="scene-card panel">
+          <div class="panel-header scene-header">
+            <div class="panel-title-wrap">
+              <div class="live-mark"><span></span><span></span></div>
+              <div><div class="panel-title" data-i18n="sceneTitle">المشهد ثلاثي الأبعاد</div><div class="panel-subtitle" data-i18n="sceneSub">بيئة اصطناعية · تحديث مباشر</div></div>
+            </div>
+            <div class="scene-controls">
+              <label class="select-wrap"><span data-i18n="scenario">السيناريو</span><select id="scenarioSelect" aria-label="Scenario">
+                <option value="clear" data-i18n="clear">سماء صافية</option><option value="dust" data-i18n="dust">غبار كثيف</option><option value="wind" data-i18n="wind">رياح وضجيج</option><option value="silent" data-i18n="silent">هدف بلا RF</option>
+              </select></label>
+              <button id="pauseButton" class="square-btn" type="button" aria-label="Pause simulation">Ⅱ</button>
+              <button id="resetButton" class="square-btn" type="button" aria-label="Reset view">↺</button>
+            </div>
+          </div>
+          <div class="scene-stage">
+            <div id="threeScene" class="three-scene" aria-label="Interactive 3D simulated airspace"></div>
+            <div class="scene-vignette"></div>
+            <div class="scene-topline"><span class="scene-tag"><i></i><span data-i18n="syntheticWorld">عالم محاكاة</span></span><span class="coords">24°42′ N&nbsp;&nbsp; 46°40′ E</span></div>
+            <div class="scene-overlay scene-overlay-left"><small data-i18n="sector">قطاع تجريبي</small><strong>MR-04 <span>·</span> 12.8 km²</strong></div>
+            <div class="scene-overlay scene-overlay-right"><span class="north">N</span><span class="compass">⌖</span></div>
+            <div class="scene-legend"><span><i class="legend-sensor"></i><span data-i18n="sensorNode">عقدة حساس</span></span><span><i class="legend-track"></i><span data-i18n="syntheticTrack">مسار اصطناعي</span></span><span><i class="legend-range"></i><span data-i18n="coverage">نطاق توضيحي</span></span></div>
+            <div class="scene-hint" data-i18n="dragHint">اسحب لتدوير المشهد · عجلة الفأرة للتقريب</div>
+          </div>
+          <div class="scene-footer">
+            <div class="scene-readout"><span class="readout-label" data-i18n="selectedTarget">الهدف المحدد</span><b id="targetLabel">UAV · T-01</b><span class="target-state"><i></i><span data-i18n="tracked">قيد التتبع</span></span></div>
+            <div class="scene-readout"><span class="readout-label" data-i18n="fusionConfidence">ثقة الدمج التجريبية</span><b id="fusionValue">82<span>%</span></b><div class="mini-bar"><i id="fusionBar"></i></div></div>
+            <button id="runButton" class="primary-button" type="button"><span>▶</span><span data-i18n="runScenario">شغّل السيناريو</span></button>
+          </div>
+        </article>
+
+        <aside class="insight-column">
+          <article class="panel status-panel">
+            <div class="panel-header"><div><div class="panel-title" data-i18n="airPicture">ملخص المشهد</div><div class="panel-subtitle" data-i18n="airPictureSub">قراءات العرض الحالية</div></div><button class="dots" aria-label="More options">···</button></div>
+            <div class="status-hero"><div class="status-orbit"><span class="orbit-dot"></span><span class="orbit-core">⌁</span></div><div><span class="status-caption" data-i18n="activeTracks">مسارات اصطناعية</span><strong id="trackCount">03</strong><small><i></i><span data-i18n="withinScenario">ضمن السيناريو</span></small></div></div>
+            <div class="status-stats"><div><span data-i18n="alerts">تنبيهات تجريبية</span><strong id="alertCount">02</strong></div><div><span data-i18n="nodesOnline">عقد العرض</span><strong><span id="nodeCount">03</span><em>/ 03</em></strong></div></div>
+            <div class="section-divider"></div>
+            <div class="panel-subheading"><span data-i18n="recentSignals">آخر الإشارات</span><button id="clearAlerts" data-i18n="clearAll">مسح</button></div>
+            <div id="alertList" class="alert-list"></div>
+          </article>
+          <article class="panel note-panel"><div class="note-icon">✦</div><div><strong data-i18n="researchNote">تنبيه بحثي</strong><p data-i18n="researchNoteText">المؤشرات المعروضة تعليمية واصطناعية؛ لا تتصل بحساسات أو أنظمة تشغيلية.</p></div></article>
+        </aside>
+      </section>
+
+      <section id="sensors" class="sensor-section">
+        <div class="section-heading"><div><div class="panel-title" data-i18n="sensorHealth">حالة الحساسات</div><div class="panel-subtitle" data-i18n="sensorHealthSub">مؤشرات جودة محسوبة من الإشارات الاصطناعية</div></div><button class="text-link" id="toggleSensors"><span data-i18n="allSensors">كل الحساسات</span><b>↗</b></button></div>
+        <div class="sensor-grid">
+          <article class="sensor-card panel" data-sensor="acoustic"><div class="sensor-card-top"><div class="sensor-icon acoustic-icon">⌁</div><span class="sensor-state"><i></i><span data-i18n="active">نشط</span></span></div><div class="sensor-name" data-i18n="acoustic">الصوت</div><div class="sensor-meta">ACOUSTIC · CH-01</div><div class="sensor-value-row"><strong id="acousticValue">78<span>%</span></strong><small data-i18n="qualityEstimate">تقدير الجودة</small></div><div class="quality-track"><i id="acousticBar"></i></div><div class="sensor-foot"><span data-i18n="signalLevel">مستوى الإشارة</span><b id="acousticSignal">متوسط</b></div></article>
+          <article class="sensor-card panel" data-sensor="thermal"><div class="sensor-card-top"><div class="sensor-icon thermal-icon">◉</div><span class="sensor-state"><i></i><span data-i18n="active">نشط</span></span></div><div class="sensor-name" data-i18n="thermal">حراري</div><div class="sensor-meta">THERMAL · CH-02</div><div class="sensor-value-row"><strong id="thermalValue">84<span>%</span></strong><small data-i18n="qualityEstimate">تقدير الجودة</small></div><div class="quality-track"><i id="thermalBar"></i></div><div class="sensor-foot"><span data-i18n="signalLevel">مستوى الإشارة</span><b id="thermalSignal">جيد</b></div></article>
+          <article class="sensor-card panel" data-sensor="rf"><div class="sensor-card-top"><div class="sensor-icon rf-icon">⌁</div><span class="sensor-state"><i></i><span data-i18n="active">نشط</span></span></div><div class="sensor-name">RF</div><div class="sensor-meta">RADIO · CH-03</div><div class="sensor-value-row"><strong id="rfValue">89<span>%</span></strong><small data-i18n="qualityEstimate">تقدير الجودة</small></div><div class="quality-track"><i id="rfBar"></i></div><div class="sensor-foot"><span data-i18n="signalLevel">مستوى الإشارة</span><b id="rfSignal">ممتاز</b></div></article>
+          <article class="sensor-card fusion-card panel"><div class="sensor-card-top"><div class="sensor-icon fusion-icon">✣</div><span class="fusion-badge" data-i18n="adaptive">دمج تجريبي</span></div><div class="sensor-name" data-i18n="fusion">دمج الإشارات</div><div class="sensor-meta">QUALITY-AWARE · DEMO</div><div class="sensor-value-row"><strong id="fusionCardValue">82<span>%</span></strong><small data-i18n="combinedScore">مؤشر توضيحي</small></div><div class="quality-track"><i id="fusionCardBar"></i></div><div class="sensor-foot"><span data-i18n="model">النموذج</span><b data-i18n="demoModel">قواعد توضيحية</b></div></article>
+        </div>
+      </section>
+
+      <section id="method" class="bottom-grid">
+        <article class="panel trend-panel"><div class="panel-header"><div><div class="panel-title" data-i18n="signalTrend">تغيّر جودة الإشارة</div><div class="panel-subtitle" data-i18n="signalTrendSub">قراءة تجريبية خلال آخر 60 ثانية</div></div><div class="trend-legend"><span><i class="legend-a"></i>ACOUSTIC</span><span><i class="legend-b"></i>THERMAL</span><span><i class="legend-c"></i>RF</span></div></div><div class="chart-wrap"><canvas id="trendChart" height="116" aria-label="Synthetic signal quality trend"></canvas><div class="chart-axis"><span>−60s</span><span>−45s</span><span>−30s</span><span>−15s</span><span data-i18n="now">الآن</span></div></div></article>
+        <article class="panel method-panel"><div class="panel-header"><div><div class="panel-title" data-i18n="methodTitle">كيف تُقرأ اللوحة؟</div><div class="panel-subtitle" data-i18n="methodSub">نموذج العرض الحالي</div></div><span class="method-number">01 / 03</span></div><div class="method-content"><div class="method-step"><span>01</span><div><b data-i18n="methodOne">إشارات مولّدة</b><p data-i18n="methodOneText">المشهد ينتج قياسات اصطناعية لكل قناة.</p></div></div><div class="method-step"><span>02</span><div><b data-i18n="methodTwo">تقدير الجودة</b><p data-i18n="methodTwoText">المؤشرات هنا للعرض وليست نموذجًا مدرّبًا.</p></div></div><div class="method-step"><span>03</span><div><b data-i18n="methodThree">قرار توضيحي</b><p data-i18n="methodThreeText">مؤشر الدمج لا يمثل دقة كشف ميدانية.</p></div></div></div></article>
+      </section>
+      <footer class="footer"><span>© 2026 MURASID RESEARCH DEMO</span><span data-i18n="footerNote">محاكاة تعليمية · لا تستخدم لاتخاذ قرارات تشغيلية</span><a href="https://github.com/bhhvcf7-glitch/murasid-airspace-sim" target="_blank" rel="noreferrer" data-i18n="projectDocs">توثيق المشروع ↗</a></footer>
+    </main>
+  </div>
+</body>
+</html>
