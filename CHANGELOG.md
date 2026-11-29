@@ -44,3 +44,6 @@
 
 ## GitHub Actions runtime refresh
 - Updated CI and Pages workflows to current action majors using the Node.js 24 runtime.
+
+## Dashboard version label
+- Synchronized the displayed dashboard version with the packaged simulator release (`0.2.0`).
