@@ -439,7 +439,8 @@ function updateResearchComparison(){
   ['researchLearnedDetection','researchLearnedFar','researchLearnedFroc1','researchLearnedFroc2'].forEach((id,i)=>$(id).textContent=i===1?result.learned[i].toFixed(2):result.learned[i].toFixed(1)+'%');
   $('researchTakeaway').textContent=researchConditionSelect.value==='shift'||result.learned[0]<result.fixed[0]?copy[lang].researchShiftTakeaway:copy[lang].researchLearnedTakeaway;
 }
-researchConditionSelect?.addEventListener('change',updateResearchComparison);\nupdateResearchComparison();
+researchConditionSelect?.addEventListener('change',updateResearchComparison);
+updateResearchComparison();
 
 function applyScenario() {
   scenario = $('scenarioSelect').value;
