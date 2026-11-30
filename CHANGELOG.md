@@ -47,3 +47,9 @@
 
 ## Dashboard version label
 - Synchronized the displayed dashboard version with the packaged simulator release (`0.2.0`).
+
+## Research presentation updates
+- Added matched-FAR comparison alongside detection and realized FAR.
+- Added a per-seed shift comparison plot with realized FAR for both systems.
+- Connected the dashboard to the study question across the four test conditions.
+- Clarified the pooled five-seed results, seed-0 FROC figure and evaluation-only contribution.

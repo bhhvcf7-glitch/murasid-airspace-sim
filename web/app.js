@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const copy = {
   ar: {
-    workspace:'مساحة العمل', overview:'نظرة عامة', simulation:'المحاكاة', sensors:'الحساسات', method:'المنهجية',
+    workspace:'مساحة العمل', researchEyebrow:'سؤال الدراسة', researchTitle:'هل يحافظ الدمج المتعلّم على الرصد عند تغيّر الظروف؟', researchSubtitle:'قارني نقطة التشغيل ومعدل الإنذار الفعلي مع FROC عند معدل إنذار موحّد.', researchCondition:'ظرف الاختبار', researchDegraded:'ظروف متدهورة', researchShift:'تغيّر الظروف', researchSystem:'النظام', researchDetection:'الرصد عند العتبة المثبتة', researchLearned:'الدمج المتعلّم', researchFiveSeeds:'القيم الملخصة تجمع خمس بذور؛ رسم FROC المنشور يعرض البذرة 0.', researchReportLink:'التقرير الكامل ↗', researchShiftTakeaway:'في تغيّر الظروف، تفوّق الدمج الثابت في الرصد عند العتبة المختارة على التحقق.', researchLearnedTakeaway:'في هذا الظرف، حقق الدمج المتعلّم رصدًا أعلى عند العتبة المختارة على التحقق.', overview:'نظرة عامة', simulation:'المحاكاة', sensors:'الحساسات', method:'المنهجية',
     projectStatus:'مشروع بحثي', projectName:'محاكاة تجريبية', projectNote:'كل القراءات اصطناعية ولا تمثل أجهزة ميدانية.', buildLabel:'نسخة العرض', researcher:'مختبر مرصد',
     crumbLab:'مختبر الرصد', crumbDash:'لوحة المحاكاة', offlineDemo:'محاكاة محلية', eyebrow:'مختبر الاستشعار متعدد المصادر',
     title:'صورة أوضح، من إشارات متعددة.', subtitle:'استكشف كيف تتغير موثوقية الرصد عندما تتعاون الحساسات في ظروف مختلفة.',
@@ -19,7 +19,7 @@ const copy = {
     alertDrone:'إشارة جوية مرصودة', alertBird:'قراءة غير حاسمة', alertTrack:'مسار اصطناعي جديد', seenNow:'الآن', seenAgo:'منذ دقيقة', paused:'المحاكاة متوقفة', resumed:'استؤنفت المحاكاة', runAdded:'أُضيفت جولة عرض جديدة',
   },
   en: {
-    workspace:'WORKSPACE', overview:'Overview', simulation:'Simulation', sensors:'Sensors', method:'Method',
+    researchEyebrow:'Study question', researchTitle:'Does learned fusion preserve detection when conditions change?', researchSubtitle:'Compare the validation-selected operating point and realized FAR with FROC at matched false-alert rates.', researchCondition:'Test condition', researchDegraded:'Degraded conditions', researchShift:'Distribution shift', researchSystem:'System', researchDetection:'Detection at selected threshold', researchLearned:'Learned fusion', researchFiveSeeds:'Summary values pool five seeds; the published FROC figure shows seed 0.', researchReportLink:'Full report ↗', researchShiftTakeaway:'Under shift, fixed fusion detected more at the validation-selected threshold.', researchLearnedTakeaway:'In this condition, learned fusion detected more at the validation-selected threshold.', workspace:'WORKSPACE', overview:'Overview', simulation:'Simulation', sensors:'Sensors', method:'Method',
     projectStatus:'RESEARCH PROJECT', projectName:'Experimental simulation', projectNote:'All readings are synthetic, not field-device data.', buildLabel:'Demo build', researcher:'Murasid Lab',
     crumbLab:'Sensing lab', crumbDash:'Simulation dashboard', offlineDemo:'Local simulation', eyebrow:'MULTI-SENSOR AIRSPACE LAB',
     title:'A clearer picture, from many signals.', subtitle:'Explore how sensing confidence changes as channels work together under different conditions.',
@@ -360,6 +360,7 @@ function updateLanguage() {
   updateAlerts();
   updateQualities();
   drawChart();
+  updateResearchComparison();
 }
 
 let replay = null;
@@ -423,6 +424,22 @@ function updateQualities() {
   $('fusionCardBar').style.width = `${fusion}%`;
   drawChart();
 }
+
+const researchResults = {
+  clean:{fixed:[81.6,0.99,82.7,88.9],learned:[85.9,0.91,86.6,92.3]},
+  degraded:{fixed:[72.8,1.84,67.2,75.0],learned:[76.8,1.88,69.4,78.3]},
+  shift:{fixed:[68.3,1.64,58.5,70.9],learned:[61.1,1.46,51.8,66.6]},
+  silent_rf:{fixed:[48.0,1.58,39.1,53.1],learned:[51.9,1.61,43.4,58.0]}
+};
+const researchConditionSelect=$('researchConditionSelect');
+function updateResearchComparison(){
+  if(!researchConditionSelect)return;
+  const result=researchResults[researchConditionSelect.value];
+  ['researchFixedDetection','researchFixedFar','researchFixedFroc1','researchFixedFroc2'].forEach((id,i)=>$(id).textContent=i===1?result.fixed[i].toFixed(2):result.fixed[i].toFixed(1)+'%');
+  ['researchLearnedDetection','researchLearnedFar','researchLearnedFroc1','researchLearnedFroc2'].forEach((id,i)=>$(id).textContent=i===1?result.learned[i].toFixed(2):result.learned[i].toFixed(1)+'%');
+  $('researchTakeaway').textContent=researchConditionSelect.value==='shift'||result.learned[0]<result.fixed[0]?copy[lang].researchShiftTakeaway:copy[lang].researchLearnedTakeaway;
+}
+researchConditionSelect?.addEventListener('change',updateResearchComparison);\nupdateResearchComparison();
 
 function applyScenario() {
   scenario = $('scenarioSelect').value;

@@ -46,7 +46,7 @@ python -m unittest discover -s tests -v
 
 CI runs them on Python 3.10-3.12 together with a JavaScript syntax check and a `replay.json` schema check. Extra options: `--seed-start` (use development seeds different from reporting seeds), `--q-features auto|all|no_amp`, `--q-model hgb|logit`, `--stack-C`.
 
-## Research design
+## Research contribution\n\nThe project contributes a systematic evaluation of estimating sensor reliability from observed signal features, then testing when this estimate helps or loses value under sensor faults and changed synthetic conditions. Novelty claims should wait for a structured literature review.\n\n## Research design
 
 - Three scalar synthetic channels represent acoustic, thermal, and RF measurements.
 - The hidden environment controls the generated measurements. The quality estimator receives only features derived from the observed measurement array.
@@ -87,7 +87,7 @@ murasid-sim --out results
 
 ثبّت المشروع عبر `python -m pip install .` ثم شغّل `murasid-sim --out results --seeds 5`. ينتج التشغيل `results.md` و`results.csv` و`run_meta.json` و`froc.png`. النتائج اصطناعية واستكشافية فقط؛ لا تمثل أداءً ميدانياً.
 
-### حدود مهمة
+### مساهمة المشروع\n\nيقدّم المشروع تقييمًا منهجيًا لتقدير موثوقية الحساس من مؤشرات الإشارة المرصودة، ثم قياس متى يساعد هذا التقدير ومتى تتراجع فائدته مع الأعطال وتغيّر الظروف الاصطناعية. تحديد الجِدّة يحتاج مراجعة أدبية منظّمة.\n\n### حدود مهمة
 
 المشهد ثلاثي الأبعاد واجهة توضيحية، بينما محرك التجارب نموذج اصطناعي مبسط لقنوات عددية؛ لا يحاكي فيزياء البيئة أو صورًا حرارية أو موجات صوتية وراديوية حقيقية. لا توجد معايرة بأجهزة ميدانية أو بيانات حقيقية في النسخة الحالية. كل المؤشرات داخل لوحة العرض اصطناعية ولا تمثل دقة كشف.
 
@@ -95,12 +95,18 @@ murasid-sim --out results
 
 Full tables: [`results/results.md`](results/results.md); per-seed values: `results/per_seed.csv`; provenance: `results/run_meta.json`. Hyper-parameters were explored on separate development seeds (100-101); the quality-feature set is chosen on validation data per seed.
 
-| Condition | Learned vs fixed fusion (detection at validation-chosen thresholds) | Seeds where learned > fixed (detection / pAUC) |
-|---|---|---|
-| clean | 85.9% vs 81.6% | 5/5 / 5/5 |
-| degraded | 76.8% vs 72.8% | 5/5 / 4/5 |
-| silent-RF target | 51.9% vs 48.0% (RF alone: 7.4%) | 5/5 / 4/5 |
-| **shift (dust and wind beyond the training range)** | **61.1% vs 68.3%** | **0/5 / 2/5** |
+Detection is shown with the realized test FAR at the validation-selected threshold. FROC@1 and FROC@2 show detection at matched FARs. The FROC figure in `results/froc.png` shows seed 0 only, while report tables pool five seeds.
+
+| Condition | Detection and actual FAR/hour (fixed → learned) | FROC@1/hour (fixed → learned) | FROC@2/hour (fixed → learned) |
+|---|---:|---:|---:|
+| clean | 81.6% (0.99) → 85.9% (0.91) | 82.7% → 86.6% | 88.9% → 92.3% |
+| degraded | 72.8% (1.84) → 76.8% (1.88) | 67.2% → 69.4% | 75.0% → 78.3% |
+| silent-RF target | 48.0% (1.58) → 51.9% (1.61) | 39.1% → 43.4% | 53.1% → 58.0% |
+| shift | 68.3% (1.64) → 61.1% (1.46) | 58.5% → 51.8% | 70.9% → 66.6% |
+
+Seed-level detection differences for the shift condition are plotted in [`results/shift_seed_differences.png`](results/shift_seed_differences.png). The plot also shows each system’s realized FAR, since the operating-point thresholds do not produce identical test FAR.
+
+- Learned exceeds fixed on detection in 5/5 seeds for clean, degraded and silent-RF, and 0/5 seeds under shift. Its pAUC is higher in 5/5, 4/5, 4/5 and 2/5 seeds respectively.
 
 - **Where the learned fusion helps:** with matched false-alert rates (threshold-free FROC columns) it is modestly ahead in clean, degraded and silent-RF conditions, has the best or near-best Brier score, and recovers more channel-dropout cases (degraded: 53% vs 34% for fixed fusion, n=73).
 - **Where it fails:** under distribution shift it loses to fixed fusion and to RF alone (69.2%). The quality estimator and stacker do not extrapolate beyond the training conditions. This is the main open problem.

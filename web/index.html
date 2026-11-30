@@ -65,6 +65,26 @@
         <div class="date-chip"><span class="date-icon">◷</span><span data-i18n="session">جلسة تجريبية</span><b id="clock">--:--:--</b></div>
       </section>
 
+      <section id="research" class="research-panel panel" aria-labelledby="researchTitle">
+        <div class="research-heading"><div>
+          <div class="eyebrow"><span class="eyebrow-line"></span><span data-i18n="researchEyebrow">سؤال الدراسة</span></div>
+          <h2 id="researchTitle" data-i18n="researchTitle">هل يحافظ الدمج المتعلّم على الرصد عند تغيّر الظروف؟</h2>
+          <p data-i18n="researchSubtitle">قارني نقطة التشغيل ومعدل الإنذار الفعلي مع FROC عند معدل إنذار موحّد.</p>
+        </div>
+        <label class="select-wrap research-select"><span data-i18n="researchCondition">ظرف الاختبار</span>
+          <select id="researchConditionSelect" aria-label="Research test condition">
+            <option value="clean" data-i18n="clear">ظروف صافية</option><option value="degraded" data-i18n="researchDegraded">ظروف متدهورة</option><option value="shift" data-i18n="researchShift">تغيّر الظروف</option><option value="silent_rf" data-i18n="silent">هدف بلا RF</option>
+          </select>
+        </label></div>
+        <div class="research-table-wrap"><table class="research-table">
+          <thead><tr><th data-i18n="researchSystem">النظام</th><th data-i18n="researchDetection">الرصد عند العتبة المثبتة</th><th>FAR / ساعة</th><th>FROC@1/h</th><th>FROC@2/h</th></tr></thead>
+          <tbody><tr><th data-i18n="fixedRef">الدمج الثابت (مرجع)</th><td id="researchFixedDetection">68.3%</td><td id="researchFixedFar">1.64</td><td id="researchFixedFroc1">58.5%</td><td id="researchFixedFroc2">70.9%</td></tr>
+          <tr><th data-i18n="researchLearned">الدمج المتعلّم</th><td id="researchLearnedDetection">61.1%</td><td id="researchLearnedFar">1.46</td><td id="researchLearnedFroc1">51.8%</td><td id="researchLearnedFroc2">66.6%</td></tr></tbody>
+        </table></div>
+        <p id="researchTakeaway" class="research-takeaway" aria-live="polite">في تغيّر الظروف، تفوّق الدمج الثابت في الرصد عند العتبة المختارة على التحقق.</p>
+        <div class="research-footnote"><span data-i18n="researchFiveSeeds">القيم الملخصة تجمع خمس بذور؛ رسم FROC المنشور يعرض البذرة 0.</span><a href="https://github.com/bhhvcf7-glitch/murasid-airspace-sim/blob/main/results/results.md" target="_blank" rel="noreferrer" data-i18n="researchReportLink">التقرير الكامل ↗</a></div>
+      </section>
+
       <section id="simulation" class="overview-grid">
         <article class="scene-card panel">
           <div class="panel-header scene-header">

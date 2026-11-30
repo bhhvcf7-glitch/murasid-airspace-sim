@@ -75,3 +75,12 @@ Record the repository commit, Python and dependency versions, command-line param
 ## Development vs reporting seeds (v0.2.0)
 
 Explore hyper-parameters with `--seed-start 100` (development seeds) and report with `--seed-start 0`. Choose the quality-feature set on validation data only (`--q-features auto`). Compare systems at matched false-alert rates with the threshold-free FROC columns (FROC@1, FROC@2, pAUC) in addition to detection at validation-chosen thresholds, and report per-seed win counts.
+
+
+## عرض النتائج والادعاء
+
+في العرض، أظهر نسبة الرصد مع معدل الإنذار الفعلي لكل نظام عند العتبة المختارة على التحقق، ثم اعرض FROC@1 وFROC@2 للمقارنة عند FAR موحّد. اذكر أن `results/froc.png` مأخوذ من بذرة واحدة، بينما الجداول تلخص خمس بذور.
+
+اعرض فروق الرصد لكل بذرة في ظرف تغيّر الظروف، وأرفق FAR لكل نظام كي لا تُقرأ فروق الرصد وكأنها عند نقطة تشغيل متطابقة. اشرح أن قيم FROC في التقرير ناتجة عن مسح عتبات الاختبار، لذا فهي استكشافية.
+
+صياغة المساهمة المقترحة: «تقييم منهجي لتقدير موثوقية الحساس من مؤشرات الإشارة المرصودة وقياس متى يفيد هذا التقدير أو تتراجع فائدته تحت الأعطال وتغيّر الظروف الاصطناعية». لا تدّعِ الجِدّة قبل مراجعة منهجية للأعمال القريبة.
